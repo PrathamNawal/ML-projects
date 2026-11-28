@@ -1,0 +1,9 @@
+# Runtime dependencies for the API + MCP server (Render). Keep in sync with requirements-train.txt pins.
+fastapi==0.165.0
+uvicorn==0.54.0
+mcp==2.3.0
+scikit-learn==1.9.1
+numpy==2.5.5
+joblib==1.6.0
+httpx==0.29.0
+pydantic==2.14.4

@@ -1,0 +1,75 @@
+{
+  "version": "20261128-020314",
+  "data_source": "synthetic",
+  "trained_at": "2026-11-28T02:03:14+00:00",
+  "n_videos": 12000,
+  "n_rows": 96000,
+  "train_window": [
+    "2026-10-01 00:04:33.550450+00:00",
+    "2026-10-30 23:57:22.260882+00:00"
+  ],
+  "metrics": {
+    "mae_log_growth_model": 0.1282,
+    "mae_log_growth_baseline": 0.1581,
+    "improvement_vs_baseline": 0.189,
+    "median_ape_day7_views": 0.0742,
+    "coverage_80pct_interval": 0.717,
+    "spearman_day7_views": 0.996,
+    "test_rows": 19200,
+    "test_videos": 2400,
+    "by_age": {
+      "1-3h": {
+        "rows": 415,
+        "median_ape_day7_views": 0.351
+      },
+      "3-6h": {
+        "rows": 616,
+        "median_ape_day7_views": 0.274
+      },
+      "6-12h": {
+        "rows": 1208,
+        "median_ape_day7_views": 0.228
+      },
+      "12-24h": {
+        "rows": 2362,
+        "median_ape_day7_views": 0.167
+      },
+      "24-48h": {
+        "rows": 4916,
+        "median_ape_day7_views": 0.103
+      },
+      "48-96h": {
+        "rows": 9683,
+        "median_ape_day7_views": 0.043
+      }
+    }
+  },
+  "horizon_hours": 168.0,
+  "model_type": "HistGradientBoostingRegressor quantile (q10/q50/q90) on log view growth",
+  "features": [
+    "age_hours",
+    "log_views",
+    "log_views_per_hour",
+    "like_rate",
+    "comment_rate",
+    "log_subs",
+    "log_channel_avg_views",
+    "log_channel_videos",
+    "views_vs_channel_avg",
+    "log_duration",
+    "is_short",
+    "category_id",
+    "publish_hour_ist",
+    "publish_dow_ist",
+    "title_len",
+    "title_has_digit",
+    "title_upper_frac",
+    "title_devanagari_frac",
+    "title_has_question",
+    "title_has_exclaim",
+    "title_hashtags"
+  ],
+  "sklearn_version": "1.9.1",
+  "warning": "Bootstrap model trained on SIMULATED data. Forecasts demonstrate the pipeline but are not grounded in real YouTube behaviour yet.",
+  "mlflow_run_id": "62903fa31d86400484c745cdb42da4ef"
+}

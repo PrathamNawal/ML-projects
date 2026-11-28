@@ -1,0 +1,70 @@
+name: creator-momentum / retrain
+
+# Daily: retrain on the latest 30 days of real data. A new model is committed (and
+# auto-deployed by Render) only if it beats the baseline by the configured margin.
+on:
+  schedule:
+    - cron: "41 21 * * *"   # 03:11 IST
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Promote even if the quality gate fails"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: creator-momentum-train
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+      MLFLOW_TRACKING_USERNAME: ${{ secrets.MLFLOW_TRACKING_USERNAME }}
+      MLFLOW_TRACKING_PASSWORD: ${{ secrets.MLFLOW_TRACKING_PASSWORD }}
+      DEPLOY_BRANCH: ${{ vars.CM_DEPLOY_BRANCH || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ vars.CM_DEPLOY_BRANCH || github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: ML projects/creator-momentum/requirements-*.txt
+      - name: Install
+        working-directory: ML projects/creator-momentum
+        run: pip install -r requirements-train.txt
+      - name: Download rolling data
+        working-directory: ML projects/creator-momentum
+        run: gh release download creator-momentum-data --dir data --pattern '*.parquet' || echo "No data release yet."
+      - name: Train and gate
+        working-directory: ML projects/creator-momentum
+        run: python -m cm.train --source real --data-dir data ${{ inputs.force && '--force' || '' }}
+      - name: Test the candidate model
+        working-directory: ML projects/creator-momentum
+        run: python -m pytest -q
+      - name: Commit promoted model (triggers Render deploy)
+        run: |
+          if git diff --quiet -- "ML projects/creator-momentum/models/current"; then
+            echo "No new model promoted."; exit 0
+          fi
+          git config user.name "creator-momentum-bot"
+          git config user.email "creator-momentum-bot@users.noreply.github.com"
+          git add "ML projects/creator-momentum/models/current"
+          git commit -m "creator-momentum: promote retrained model"
+          git push origin "HEAD:${DEPLOY_BRANCH}"
+      - name: Keep MLflow runs (when not using a remote tracking server)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow-local
+          path: ML projects/creator-momentum/.mlflow
+          if-no-files-found: ignore
+          retention-days: 30
