@@ -1,0 +1,207 @@
+"""Collector: builds the training dataset from the YouTube Data API.
+
+Each run (scheduled every 4 hours):
+ 1. Discovery - read India's "most popular" chart per category and add those
+    channels to the registry. Trending videos only seed channels; they are not
+    tracked themselves, which avoids training only on hits.
+ 2. Uploads - for channels that are due, list their latest uploads and start
+    tracking every new video (hits and flops alike).
+ 3. Snapshots - record views/likes/comments for every tracked video younger
+    than TRACK_UNTIL_HOURS, together with its channel's stats.
+ 4. Retention - drop metadata older than RETENTION_DAYS (YouTube policy).
+
+Usage: python -m cm.collect --data-dir data   (needs YOUTUBE_API_KEY)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pandas as pd
+
+from . import config, storage
+from .dataset import SNAPSHOT_COLUMNS, VIDEO_COLUMNS
+from .features import parse_time
+from .youtube import YouTubeClient, YouTubeError, channel_record, video_record, video_stats
+
+log = logging.getLogger("cm.collect")
+
+
+class BudgetExhausted(Exception):
+    pass
+
+
+def _iso(ts: datetime) -> str:
+    return ts.isoformat(timespec="seconds")
+
+
+def run(client: YouTubeClient, videos: pd.DataFrame, channels: pd.DataFrame, now: datetime,
+        budget: int = config.RUN_QUOTA_BUDGET) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict]:
+    summary = {"discovered_channels": 0, "new_videos": 0, "snapshots": 0, "errors": []}
+
+    def spend_ok(units: int = 1) -> bool:
+        return client.units_used + units <= budget
+
+    chan = channels.set_index("channel_id") if not channels.empty else pd.DataFrame(
+        columns=storage.CHANNEL_COLUMNS[1:]).rename_axis("channel_id")
+    vids = videos.set_index("video_id") if not videos.empty else pd.DataFrame(
+        columns=VIDEO_COLUMNS[1:]).rename_axis("video_id")
+
+    # 1. Discovery ------------------------------------------------------------
+    for cat in config.CATEGORY_NAMES:
+        if not spend_ok():
+            break
+        try:
+            items = client.most_popular(config.REGION_CODE, cat)
+        except YouTubeError as exc:  # some categories have no chart in IN
+            summary["errors"].append(str(exc)[:160])
+            continue
+        for item in items:
+            cid = item.get("snippet", {}).get("channelId")
+            if not cid:
+                continue
+            if cid not in chan.index:
+                chan.loc[cid, "added_at"] = _iso(now)
+                summary["discovered_channels"] += 1
+            chan.loc[cid, "last_trending_at"] = _iso(now)
+    if len(chan) > config.MAX_CHANNELS:
+        chan = chan.sort_values("last_trending_at", ascending=False).head(config.MAX_CHANNELS)
+
+    # 2. Uploads of due channels -----------------------------------------------
+    last = pd.to_datetime(chan["last_checked_at"], utc=True, errors="coerce")
+    due_cutoff = now - timedelta(hours=config.CHANNEL_CHECK_INTERVAL_HOURS)
+    due = last[(last.isna()) | (last < due_cutoff)].sort_values(na_position="first").index.tolist()
+    new_ids: list[str] = []
+    for cid in due:
+        if not spend_ok(50):  # keep headroom for snapshots
+            break
+        try:
+            uploads = client.recent_upload_ids(cid)
+        except YouTubeError as exc:
+            summary["errors"].append(str(exc)[:160])
+            uploads = []
+        chan.loc[cid, "last_checked_at"] = _iso(now)
+        for vid, published in uploads:
+            if vid in vids.index or not published:
+                continue
+            age = (now - parse_time(published)).total_seconds() / 3600
+            if 0 <= age < config.MAX_OBS_AGE_HOURS:
+                new_ids.append(vid)
+
+    # 3. Snapshots ----------------------------------------------------------------
+    published = pd.to_datetime(vids["published_at"], utc=True, errors="coerce")
+    active = vids.index[(now - published) < timedelta(hours=config.TRACK_UNTIL_HOURS)].tolist()
+    targets = list(dict.fromkeys(active + new_ids))
+    items: list[dict] = []
+    for i in range(0, len(targets), 50):
+        if not spend_ok():
+            summary["errors"].append("quota budget reached before all snapshots were taken")
+            break
+        try:
+            items.extend(client.videos(targets[i:i + 50]))
+        except YouTubeError as exc:
+            summary["errors"].append(str(exc)[:160])
+
+    for item in items:
+        rec = video_record(item)
+        if rec["video_id"] not in vids.index:
+            if rec["live"] != "none":
+                continue  # skip live/upcoming streams
+            vids.loc[rec["video_id"], [c for c in VIDEO_COLUMNS[1:]]] = [rec[c] for c in VIDEO_COLUMNS[1:]]
+            summary["new_videos"] += 1
+
+    stale_cut = now - timedelta(hours=24)
+    need = {item.get("snippet", {}).get("channelId") for item in items} - {None, ""}
+    updated = pd.to_datetime(chan.reindex(list(need))["stats_updated_at"], utc=True, errors="coerce")
+    refresh = [c for c in need if c not in chan.index or pd.isna(updated.get(c)) or updated.get(c) < stale_cut]
+    for i in range(0, len(refresh), 50):
+        if not spend_ok():
+            break
+        try:
+            for citem in client.channels(refresh[i:i + 50]):
+                rec = channel_record(citem)
+                for key in ("subs", "views", "videos"):
+                    chan.loc[rec["channel_id"], key] = rec[key]
+                chan.loc[rec["channel_id"], "stats_updated_at"] = _iso(now)
+        except YouTubeError as exc:
+            summary["errors"].append(str(exc)[:160])
+
+    rows = []
+    for item in items:
+        vid = item["id"]
+        if vid not in vids.index:
+            continue
+        cid = vids.loc[vid, "channel_id"]
+        stats = video_stats(item)
+        c = chan.loc[cid] if cid in chan.index else None
+        age = (now - parse_time(str(vids.loc[vid, "published_at"]))).total_seconds() / 3600
+        rows.append({
+            "video_id": vid, "observed_at": _iso(now), "age_hours": age, **stats,
+            "channel_subs": float(c["subs"]) if c is not None and pd.notna(c["subs"]) else float("nan"),
+            "channel_views": float(c["views"]) if c is not None and pd.notna(c["views"]) else float("nan"),
+            "channel_videos": float(c["videos"]) if c is not None and pd.notna(c["videos"]) else float("nan"),
+        })
+    snapshots = pd.DataFrame(rows, columns=SNAPSHOT_COLUMNS)
+    summary["snapshots"] = len(snapshots)
+
+    # 4. Retention ------------------------------------------------------------------
+    published = pd.to_datetime(vids["published_at"], utc=True, errors="coerce")
+    vids = vids[(now - published) <= timedelta(days=config.RETENTION_DAYS)]
+
+    summary["units_used"] = client.units_used
+    summary["tracked_channels"] = len(chan)
+    summary["tracked_videos"] = len(vids)
+    videos_out = vids.reset_index().rename(columns={"index": "video_id"})[VIDEO_COLUMNS]
+    channels_out = chan.reset_index().rename(columns={"index": "channel_id"})
+    channels_out = channels_out.reindex(columns=storage.CHANNEL_COLUMNS)
+    return videos_out, channels_out, snapshots, summary
+
+
+def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", type=Path, default=config.PROJECT_DIR / "data")
+    parser.add_argument("--no-sync", action="store_true", help="do not download/upload release assets")
+    args = parser.parse_args(argv)
+
+    if not os.environ.get("YOUTUBE_API_KEY"):
+        print("YOUTUBE_API_KEY is not set; collector skipped. See README 'Adding the YouTube API key'.")
+        return 0
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    if not args.no_sync:
+        storage.ensure_release()
+        storage.download_all(args.data_dir)
+    videos, channels, _ = storage.load_tables(args.data_dir)
+    client = YouTubeClient()
+    try:
+        videos, channels, snapshots, summary = run(client, videos, channels, now)
+    finally:
+        client.close()
+
+    args.data_dir.mkdir(parents=True, exist_ok=True)
+    out = [args.data_dir / "videos.parquet", args.data_dir / "channels.parquet"]
+    videos.to_parquet(out[0], index=False)
+    channels.to_parquet(out[1], index=False)
+    if not snapshots.empty:
+        snap_path = args.data_dir / storage.snapshot_filename(now)
+        snapshots.to_parquet(snap_path, index=False)
+        out.append(snap_path)
+    if not args.no_sync:
+        storage.upload(out)
+        summary["pruned_assets"] = storage.prune_old_snapshots(now)
+    print(json.dumps(summary, indent=2))
+    step = os.environ.get("GITHUB_STEP_SUMMARY")
+    if step:
+        with open(step, "a") as fh:
+            fh.write(f"## Collector run {now.isoformat()}\n\n```json\n{json.dumps(summary, indent=2)}\n```\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

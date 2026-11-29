@@ -1,0 +1,40 @@
+name: creator-momentum / monitor
+
+# Weekly: live accuracy on videos that reached day 7 + Evidently input-drift report.
+# The run fails (and GitHub emails you) when accuracy degrades or inputs drift.
+on:
+  schedule:
+    - cron: "23 4 * * 1"   # Mondays 09:53 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ML projects/creator-momentum
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ vars.CM_DEPLOY_BRANCH || github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: ML projects/creator-momentum/requirements-*.txt
+      - run: pip install -r requirements-train.txt
+      - name: Accuracy and drift checks
+        run: python -m cm.monitor --data-dir data --report-dir reports
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monitoring-report
+          path: ML projects/creator-momentum/reports
+          if-no-files-found: ignore
+          retention-days: 90

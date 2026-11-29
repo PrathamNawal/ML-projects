@@ -1,0 +1,8 @@
+# Training, collection and monitoring (GitHub Actions). Serving pins are included.
+-r requirements-serve.txt
+pandas==2.3.3
+pyarrow==26.0.1
+scipy
+mlflow==3.18.0
+evidently==0.7.23
+pytest==9.2.0

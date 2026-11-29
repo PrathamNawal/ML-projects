@@ -1,0 +1,6 @@
+data/
+reports/
+.mlflow/
+mlruns/
+__pycache__/
+.pytest_cache/
