@@ -47,9 +47,9 @@ jobs:
       - run: pip install mcp==2.3.0 httpx==0.29.0
       - name: Wait for the deployed model version
         run: |
-          want=$(python -c "import json;print(json.load(open('models/current/metadata.json'))['version'])")
+          want=$(python -c "import json,cm;print(json.load(open('models/current/metadata.json'))['version']+'/'+cm.__version__)")
           for i in $(seq 1 40); do
-            got=$(curl -s --max-time 60 "$BASE/health" | python -c "import sys,json;print(json.load(sys.stdin).get('model_version',''))" 2>/dev/null || true)
+            got=$(curl -s --max-time 60 "$BASE/health" | python -c "import sys,json;d=json.load(sys.stdin);print(d.get('model_version','')+'/'+d.get('version',''))" 2>/dev/null || true)
             echo "attempt $i: live=$got expected=$want"
             [ "$got" = "$want" ] && exit 0
             sleep 20
@@ -58,7 +58,8 @@ jobs:
       - name: REST checks
         run: |
           curl -sf "$BASE/model" | python -m json.tool | head -20
-          curl -sf -X POST "$BASE/predict" -H 'content-type: application/json' \
+          curl -sf "$BASE/health" | python -m json.tool
+          curl -sf -X POST "$BASE/predict" -H 'content-type: application/json' -H 'X-CM-Test: 1' \
             -d '{"views":12000,"age_hours":10,"channel_subs":250000,"channel_views":40000000,"channel_videos":400}' \
             | python -m json.tool
       - name: MCP checks (needs repo secret CM_ACCESS_TOKEN)

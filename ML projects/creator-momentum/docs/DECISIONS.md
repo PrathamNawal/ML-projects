@@ -60,3 +60,24 @@ MLflow — DagsHub when its secrets are set, otherwise a local store uploaded as
 ### 12. No keep-warm pinger
 Keeping a free Render service awake needs a ping every <15 minutes, which would cost ~3,000 GitHub Actions
 minutes a month on a private repo (limit 2,000). Cold starts (~1 minute) are accepted and documented.
+
+### 13. Prediction history in Supabase behind token-checked RPC functions
+A managed Postgres gives durable history on the free plan (Render's disk is wiped on every restart). The
+connector can only obtain the public key, so table access cannot rely on a secret API key. Tables therefore
+live in a schema the API does not expose, and the service calls four `SECURITY DEFINER` functions that each
+check a shared token. Verified: a wrong token is rejected, and direct table access as `anon` is denied. The
+Supabase advisor's "anon can execute SECURITY DEFINER" warning is expected under this design. A dedicated
+project in Mumbai keeps it separate from other apps and close to Render Singapore.
+
+### 14. Outcomes resolved lazily, with log–log interpolation for late readings
+A scheduler would need the YouTube key and database credentials in another place. Instead the server attaches
+outcomes when history is viewed or a video is forecast: one `videos.list` call covers 50 predictions. A reading
+taken after day 7 overstates day-7 views, so it is interpolated back to 168 h between the prediction-time point and
+the late reading, on the same decelerating log–log shape the model assumes, and flagged as `interpolated`.
+
+### 15. One MCP App view for every UI-capable tool
+A single self-contained HTML document (no external scripts, so no CSP allowances) renders a forecast card, a
+ranked list or the history dashboard depending on the shape of the tool result. This means one resource to cache and
+test. History controls call `prediction_history` through the host (`tools/call`), so filters reload in place.
+Tools still return JSON text, so clients without MCP Apps lose nothing. The protocol was verified in a headless
+browser against a mock host: handshake, rendering, filters and the app-initiated tool call.

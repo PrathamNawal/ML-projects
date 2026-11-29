@@ -46,10 +46,33 @@ claude mcp add --transport http creator-momentum "https://creator-momentum.onren
 - "Forecast a video with 12,000 views after 10 hours; channel has 250k subscribers, 40M total views, 400
   videos; 12-minute tech review."
 
+**Review past predictions (opens the history panel)**
+- "Show my Creator Momentum prediction history for the last 30 days."
+- "How accurate have my forecasts been? Which breakout calls came true?"
+- "What did I predict for https://youtu.be/XXXXXXXXXXX and what actually happened?"
+
 **About the model**
 - "Which Creator Momentum model is deployed, and how accurate is it?"
 
-## 3. Reading the answer
+## 3. The interactive panel (MCP App)
+
+In Claude, these tools open an interactive panel inside the conversation:
+
+| Tool | Panel |
+|---|---|
+| `predict_video` | Forecast card: day-7 forecast, 80% range bar (grey tick = views now), breakout verdict |
+| `rising_videos`, `channel_momentum` | Ranked table with forecasts and verdict chips; titles open the video |
+| `prediction_history` | Accuracy tiles, a forecast-vs-actual chart, filters (All / With outcome / Waiting), 7d/14d/30d and Refresh buttons that reload the data in place |
+
+History accuracy tiles:
+- **Median error:** typical gap between forecast and real day-7 views.
+- **Inside 80% range:** share of outcomes that landed inside the predicted range. A well-calibrated model is near 80%.
+- **Breakout calls:** predicted breakouts (score ≥3) that really reached ≥3× the channel average.
+- An outcome marked **est.** was read after day 7 and converted back to a day-7 estimate.
+
+Other MCP clients without app support get the same information as JSON text.
+
+## 4. Reading the answer
 
 | Field | Meaning |
 |---|---|
@@ -67,7 +90,7 @@ after 7 days the tool simply reports actual views.
 **`rising_videos` scope:** it ranks videos that are already on YouTube India's trending chart, so it answers
 "which of today's trending videos will over-perform for their channel", not "find every hidden gem".
 
-## 4. Troubleshooting
+## 5. Troubleshooting
 
 | Symptom | Cause | Fix |
 |---|---|---|
@@ -76,5 +99,8 @@ after 7 days the tool simply reports actual views.
 | `quotaExceeded` | Daily YouTube quota (10,000 units) used up | Resets at midnight Pacific time (13:30 IST) |
 | `data_source: synthetic` in every answer | Real model not trained yet | Automatic once ~2,000 real videos reach day 7 |
 | Connector shows no tools | Wrong URL/token | Re-copy `CM_ACCESS_TOKEN` from Render |
+| History says "not configured" | Supabase env vars missing on Render | README → Prediction history |
+| History rows stay "Waiting" | Video not yet 7 days old, or no YouTube key | Outcomes fill in automatically after day 7 once the key is set |
+| History error after a quiet week | Free Supabase project paused | Restore it in the Supabase dashboard |
 
 Health check: open `https://creator-momentum.onrender.com/health` in a browser.

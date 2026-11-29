@@ -6,7 +6,7 @@ early, directly from Claude.
 
 | | |
 |---|---|
-| **Use it in Claude** | Remote MCP server — see the [User Guide](docs/USER_GUIDE.md) |
+| **Use it in Claude** | Remote MCP server with an interactive MCP App (forecast cards, ranked lists, prediction history) — see the [User Guide](docs/USER_GUIDE.md) |
 | **REST endpoint** | `https://creator-momentum.onrender.com` (interactive docs at `/docs`) |
 | **Model** | Quantile gradient boosting on log view growth — see the [Model Card](docs/MODEL_CARD.md) |
 | **Design decisions** | [docs/DECISIONS.md](docs/DECISIONS.md) |
@@ -22,7 +22,12 @@ early, directly from Claude.
 | "What's breaking out in Indian Education / Tech / Gaming right now?" | `rising_videos` |
 | "Is @somecreator gaining or losing momentum?" | `channel_momentum` |
 | "A video has 12k views after 10 hours, channel has 250k subs… forecast it." | `predict_from_stats` (no API key needed) |
+| "Show my past predictions and how accurate they were." | `prediction_history` |
 | "Which model is deployed and how accurate is it?" | `model_info` |
+
+`predict_video`, `rising_videos`, `channel_momentum` and `prediction_history` render an **MCP App** inside Claude
+(an interactive panel); other clients get the same data as JSON text. Every forecast is saved to the
+prediction history automatically.
 
 Key outputs:
 - `predicted_views_day7` — median forecast, with `range_80pct` (80% prediction interval).
@@ -46,7 +51,8 @@ flowchart LR
   G -->|auto-deploy| S[Render: FastAPI + MCP]
   YT -->|live stats per request| S
   S --> API[REST /v1/*]
-  S --> MCP[/mcp - Claude connector/]
+  S --> MCP[/mcp - Claude connector + MCP App/]
+  S <-->|save forecasts, read history, attach outcomes| DB[(Supabase Postgres<br/>prediction history)]
 ```
 
 | Stage | What happens | Code |
@@ -56,6 +62,7 @@ flowchart LR
 | **Train** | Daily: label = views at 168h (interpolated). Each early observation (1–96h) becomes a row. Time-based split (train on older videos, test on newer). Three quantile models (10/50/90%). | `cm/dataset.py`, `cm/train.py` |
 | **Gate & register** | Promote only if the median model cuts the baseline's error by ≥5%; never replace a real-data model with a synthetic one. Promoted bundle is committed to `models/current/`, logged to MLflow. | `cm/train.py` |
 | **Serve** | Render auto-deploys on commit. One FastAPI app serves REST and the MCP server; live video stats are fetched from YouTube per request (10-min cache). | `app/server.py`, `cm/model.py` |
+| **History** | Every forecast is saved to Supabase. When history is opened (or a video is forecast), predictions whose video passed day 7 get their real outcome from YouTube; late readings are converted to a day-7 estimate. | `cm/history.py`, `db/001_prediction_history.sql` |
 | **Monitor** | Weekly: re-score videos that just reached day 7 and compare with reality; Evidently drift report on model inputs vs the training reference. The run fails (GitHub emails you) on degradation or drift. | `cm/monitor.py` |
 
 Features are computed by one shared module (`cm/features.py`) for both training and serving, so there is no
@@ -96,6 +103,7 @@ Base URL `https://creator-momentum.onrender.com`. `/v1/*` endpoints need header
 | GET | `/v1/video?video=<url or id>` | Forecast one live video |
 | GET | `/v1/rising?category=Education&limit=10&max_age_hours=72` | Breakout candidates on India's trending chart |
 | GET | `/v1/channel?channel=@handle&uploads=12` | Channel momentum across recent uploads |
+| GET | `/v1/history?days=30&video=<optional>` | Saved predictions with real day-7 outcomes and accuracy summary |
 
 ```bash
 curl -s -X POST https://creator-momentum.onrender.com/predict \
@@ -106,6 +114,25 @@ curl -s -X POST https://creator-momentum.onrender.com/predict \
 ```
 
 ---
+
+## Prediction history
+
+- **Store:** Supabase project `creator-momentum` (region `ap-south-1`, free plan). Tables live in the private
+  `cm` schema, which the Supabase API does not expose. The service calls four `SECURITY DEFINER` functions
+  (`cm_log_predictions`, `cm_history`, `cm_due_outcomes`, `cm_set_outcomes`), and each one rejects calls without the
+  shared token. Schema and functions: [`db/001_prediction_history.sql`](db/001_prediction_history.sql).
+- **Render environment:** `SUPABASE_URL`, `SUPABASE_KEY` (publishable key), `CM_DB_TOKEN` (must equal the
+  `api_token` row in `cm.settings`). Without them, history is off and everything else works.
+- **Outcomes:** read from YouTube when a video is older than 7 days. Readings at 156–216 h count as observed. Later
+  readings are interpolated back to 168 h on a log–log curve and marked `interpolated` (shown as "est." in the UI).
+  This needs `YOUTUBE_API_KEY`.
+- **Retention:** rows older than 30 days are deleted on every write, under the same YouTube policy as the training data.
+- **Test traffic:** CI smoke predictions are tagged `smoke_test` and hidden from history by default.
+- **Free-plan note:** Supabase pauses free projects after about a week without API activity. Normal use keeps it
+  active; if it pauses, restore it from the Supabase dashboard (data is kept).
+- **Rotating the token:** `update cm.settings set value='<new>' where key='api_token'` in the SQL editor, then set
+  the same value as `CM_DB_TOKEN` on Render.
+- **Local development:** `CM_HISTORY_BACKEND=memory` keeps history in memory (lost on restart).
 
 ## Operations
 
@@ -137,9 +164,9 @@ to wake. The first Claude call after a quiet period may time out — simply retr
 cd "ML projects/creator-momentum"
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-train.txt
-python -m pytest -q                              # 15 tests, fake YouTube API, no key needed
+python -m pytest -q                              # 22 tests, fake YouTube API, no key needed
 python -m cm.train --source synthetic            # rebuild the bootstrap model
-uvicorn app.server:app --port 8000               # http://localhost:8000/docs, MCP at /mcp
+CM_HISTORY_BACKEND=memory uvicorn app.server:app --port 8000   # http://localhost:8000/docs, MCP at /mcp
 YOUTUBE_API_KEY=... python -m cm.collect --data-dir data --no-sync   # one local collector run
 ```
 
@@ -148,6 +175,8 @@ YOUTUBE_API_KEY=... python -m cm.collect --data-dir data --no-sync   # one local
 ```
 ML projects/creator-momentum/
 ├── app/server.py          FastAPI REST + MCP server (one app)
+├── app/ui/app.html        MCP App: forecast card, ranked lists, history dashboard
+├── db/                    Supabase schema + RPC functions for prediction history
 ├── cm/
 │   ├── config.py          all tunables
 │   ├── features.py        shared feature engineering (train == serve)
@@ -158,6 +187,7 @@ ML projects/creator-momentum/
 │   ├── synthetic.py       simulator for the bootstrap model
 │   ├── train.py           training, evaluation, gate, MLflow
 │   ├── model.py           model bundle loading + forecasts
+│   ├── history.py         prediction history store, outcome resolution, accuracy summary
 │   └── monitor.py         live accuracy + Evidently drift
 ├── models/current/        deployed bundle: model.joblib, metadata.json, reference.parquet
 ├── tests/                 unit, API and MCP tests

@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creator Momentum</title>
+<style>
+  :root {
+    --bg: #ffffff; --surface: #f6f7f9; --border: #e3e6ea; --text: #1b1f24; --muted: #5f6b7a;
+    --accent: #2f6fde; --good: #1a7f4b; --warn: #a15c00; --bad: #b3261e; --chip: #eef2f7;
+    --breakout: #7b3fe4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16181c; --surface: #1f2228; --border: #30343b; --text: #e8eaed; --muted: #9aa3ae;
+      --accent: #7aa7ff; --good: #5cc98e; --warn: #f0b35a; --bad: #ff8a80; --chip: #2a2e35; --breakout: #b892ff;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16181c; --surface: #1f2228; --border: #30343b; --text: #e8eaed; --muted: #9aa3ae;
+    --accent: #7aa7ff; --good: #5cc98e; --warn: #f0b35a; --bad: #ff8a80; --chip: #2a2e35; --breakout: #b892ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #app { padding: 14px 16px 18px; max-width: 980px; }
+  h1 { font-size: 16px; margin: 0 0 2px; }
+  .sub { color: var(--muted); font-size: 12.5px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .between { justify-content: space-between; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; background: var(--chip); color: var(--muted); }
+  .badge.synthetic { color: var(--warn); }
+  .badge.real { color: var(--good); }
+  .warn { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--surface); border-left: 3px solid var(--warn); font-size: 12.5px; color: var(--muted); }
+  .error { padding: 12px; border-radius: 8px; background: var(--surface); border-left: 3px solid var(--bad); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 14px 0; }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .tile .k { color: var(--muted); font-size: 12px; }
+  .tile .v { font-size: 20px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tile .h { color: var(--muted); font-size: 11.5px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 12px; }
+  .big { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .range { position: relative; height: 10px; border-radius: 5px; background: var(--chip); margin: 10px 0 4px; }
+  .range .fill { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+  .range .mid { position: absolute; top: -3px; width: 3px; height: 16px; border-radius: 2px; background: var(--accent); }
+  .range .now { position: absolute; top: -3px; width: 3px; height: 16px; border-radius: 2px; background: var(--muted); }
+  .legend { color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; }
+  .verdict { font-weight: 600; padding: 2px 9px; border-radius: 999px; font-size: 12px; background: var(--chip); }
+  .v-breakout { color: var(--breakout); } .v-above { color: var(--good); } .v-typical { color: var(--muted); } .v-below { color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tbl-wrap { overflow-x: auto; }
+  a { color: var(--accent); text-decoration: none; cursor: pointer; }
+  a:hover { text-decoration: underline; }
+  .title { max-width: 340px; }
+  .muted { color: var(--muted); }
+  .controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; font-size: 12.5px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border);
+           background: var(--bg); color: var(--text); cursor: pointer; }
+  button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:disabled { opacity: .6; cursor: default; }
+  .status { font-size: 11.5px; padding: 1px 7px; border-radius: 999px; background: var(--chip); white-space: nowrap; }
+  .s-resolved { color: var(--good); } .s-pending { color: var(--warn); } .s-unavailable, .s-na { color: var(--muted); }
+  .err-good { color: var(--good); } .err-mid { color: var(--warn); } .err-bad { color: var(--bad); }
+  svg text { fill: var(--muted); font-size: 10.5px; }
+  .empty { color: var(--muted); padding: 24px 0; text-align: center; }
+  .section { margin-top: 16px; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="app"><div class="empty">Loading Creator Momentum…</div></div>
+<script>
+(function () {
+  "use strict";
+  var PROTOCOL = "2026-01-26";
+  var root = document.getElementById("app");
+  var nextId = 1, pending = {};
+  var state = { last: null, historyDays: 30, statusFilter: "all", busy: false };
+
+  // ---- MCP Apps messaging (JSON-RPC over postMessage) -------------------------------
+  function post(msg) { msg.jsonrpc = "2.0"; window.parent.postMessage(msg, "*"); }
+  function request(method, params) {
+    var id = nextId++;
+    post({ id: id, method: method, params: params || {} });
+    return new Promise(function (resolve, reject) {
+      pending[id] = { resolve: resolve, reject: reject };
+      setTimeout(function () { if (pending[id]) { delete pending[id]; reject(new Error("timeout")); } }, 30000);
+    });
+  }
+  function notify(method, params) { post({ method: method, params: params || {} }); }
+
+  window.addEventListener("message", function (event) {
+    var m = event.data;
+    if (!m || m.jsonrpc !== "2.0") return;
+    if (m.id !== undefined && pending[m.id] && (m.result !== undefined || m.error !== undefined)) {
+      var p = pending[m.id]; delete pending[m.id];
+      if (m.error) p.reject(m.error); else p.resolve(m.result);
+      return;
+    }
+    switch (m.method) {
+      case "ui/notifications/tool-result": render(parseResult(m.params)); break;
+      case "ui/notifications/host-context-changed": applyContext(m.params); break;
+      case "ui/resource-teardown": if (m.id !== undefined) post({ id: m.id, result: {} }); break;
+    }
+  });
+
+  function applyContext(ctx) {
+    if (ctx && (ctx.theme === "dark" || ctx.theme === "light")) document.documentElement.setAttribute("data-theme", ctx.theme);
+  }
+
+  function parseResult(result) {
+    if (!result) return null;
+    if (result.structuredContent && typeof result.structuredContent === "object") {
+      var sc = result.structuredContent;
+      return sc.result && typeof sc.result === "object" && Object.keys(sc).length === 1 ? sc.result : sc;
+    }
+    var blocks = result.content || [];
+    for (var i = 0; i < blocks.length; i++) {
+      if (blocks[i].type === "text") { try { return JSON.parse(blocks[i].text); } catch (e) { return { error: blocks[i].text }; } }
+    }
+    return null;
+  }
+
+  function callTool(name, args) {
+    state.busy = true; render(state.last);
+    return request("tools/call", { name: name, arguments: args })
+      .then(function (r) { state.busy = false; render(parseResult(r)); })
+      .catch(function () { state.busy = false; render(state.last); });
+  }
+
+  function openLink(url) {
+    request("ui/open-link", { url: url }).catch(function () { window.open(url, "_blank", "noopener"); });
+  }
+
+  // ---- Formatting helpers ---------------------------------------------------------------
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  var compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+  function n(v) { return v == null ? "—" : compact.format(v); }
+  function pct(v) { return v == null ? "—" : Math.round(v * 100) + "%"; }
+  function hrs(v) { if (v == null) return "—"; return v < 48 ? Math.round(v) + "h" : (v / 24).toFixed(1) + "d"; }
+  function when(iso) {
+    if (!iso) return "—";
+    var d = new Date(iso);
+    return d.toLocaleDateString(undefined, { day: "numeric", month: "short" }) + " " +
+           d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  }
+  function verdictClass(v) {
+    v = v || "";
+    if (v.indexOf("breakout") === 0) return "v-breakout";
+    if (v.indexOf("above") === 0) return "v-above";
+    if (v.indexOf("below") === 0) return "v-below";
+    return "v-typical";
+  }
+  function verdictChip(v, score) {
+    return '<span class="verdict ' + verdictClass(v) + '">' + esc(v || "—") +
+           (score != null ? " · " + score.toFixed(2) + "×" : "") + "</span>";
+  }
+  function videoLink(id, title) {
+    if (!id) return esc(title || "Manual stats");
+    return '<a data-url="https://www.youtube.com/watch?v=' + esc(id) + '">' + esc(title || id) + "</a>";
+  }
+  function modelBadge(model) {
+    if (!model) return "";
+    var src = model.data_source || "unknown";
+    return '<span class="badge ' + esc(src) + '">model ' + esc(model.version || "?") + " · " + esc(src) + " data</span>";
+  }
+  function warning(model) {
+    return model && model.warning ? '<div class="warn">' + esc(model.warning) + "</div>" : "";
+  }
+
+  // ---- Views ------------------------------------------------------------------------------
+  function render(data) {
+    state.last = data;
+    if (!data) { root.innerHTML = '<div class="empty">No data yet.</div>'; return resize(); }
+    if (data.error) {
+      root.innerHTML = '<div class="error"><b>Creator Momentum</b><br>' + esc(data.error) +
+        (data.hint ? '<div class="sub" style="margin-top:6px">' + esc(data.hint) + "</div>" : "") + "</div>";
+    } else if (data.history) {
+      root.innerHTML = historyView(data);
+    } else if (data.videos || data.uploads) {
+      root.innerHTML = listView(data);
+    } else if (data.forecast) {
+      root.innerHTML = forecastView(data);
+    } else {
+      root.innerHTML = '<div class="empty">Nothing to show.</div>';
+    }
+    bind(); resize();
+  }
+
+  function forecastView(d) {
+    var f = d.forecast, v = d.video || {};
+    var lo = f.range_80pct ? f.range_80pct[0] : f.predicted_views_day7;
+    var hi = f.range_80pct ? f.range_80pct[1] : f.predicted_views_day7;
+    var max = Math.max(hi, f.current_views, 1) * 1.05;
+    function x(val) { return Math.max(0, Math.min(100, (val / max) * 100)); }
+    var notes = (f.notes || []).map(function (t) { return '<div class="sub">• ' + esc(t) + "</div>"; }).join("");
+    return '<div class="row between"><div><h1>' + videoLink(v.video_id, v.title || "Forecast") + "</h1>" +
+      '<div class="sub">' + esc([v.channel, v.category, f.age_hours != null ? hrs(f.age_hours) + " since upload" : null]
+        .filter(Boolean).join(" · ")) + "</div></div>" + modelBadge(d.model) + "</div>" +
+      '<div class="card"><div class="row between"><div><div class="sub">Forecast views at day 7</div>' +
+      '<div class="big">' + n(f.predicted_views_day7) + "</div></div>" + verdictChip(f.verdict, f.breakout_score) + "</div>" +
+      '<div class="range"><div class="fill" style="left:' + x(lo) + "%;width:" + (x(hi) - x(lo)) + '%"></div>' +
+      '<div class="now" style="left:' + x(f.current_views) + '%"></div>' +
+      '<div class="mid" style="left:' + x(f.predicted_views_day7) + '%"></div></div>' +
+      '<div class="legend"><span>now ' + n(f.current_views) + "</span><span>80% range " + n(lo) + " – " + n(hi) + "</span></div>" +
+      '<div class="tiles" style="margin-bottom:0">' +
+      tile("Growth from now", f.growth_multiple != null ? f.growth_multiple + "×" : "—") +
+      tile("Channel average", n(f.channel_avg_views), "views per video") +
+      tile("Breakout score", f.breakout_score != null ? f.breakout_score.toFixed(2) + "×" : "—", "forecast ÷ channel avg") +
+      "</div>" + notes + "</div>" + warning(d.model) +
+      '<div class="sub" style="margin-top:10px">Saved to your prediction history. Ask for “prediction history” to compare with the real outcome after day 7.</div>';
+  }
+
+  function tile(k, v, h) {
+    return '<div class="tile"><div class="k">' + esc(k) + '</div><div class="v">' + v + "</div>" +
+           (h ? '<div class="h">' + esc(h) + "</div>" : "") + "</div>";
+  }
+
+  function listView(d) {
+    var rows = d.videos || d.uploads || [];
+    var head = d.channel
+      ? "<h1>" + esc(d.channel.title) + '</h1><div class="sub">' + n(d.channel.subscribers) + " subscribers · avg " +
+        n(d.channel.lifetime_avg_views_per_video) + " views/video" +
+        (d.momentum_trend ? " · momentum <b>" + esc(d.momentum_trend) + "</b>" : "") + "</div>"
+      : "<h1>Rising on YouTube India</h1><div class=\"sub\">" + esc(d.scope || "") + "</div>";
+    var body = rows.map(function (r) {
+      return "<tr><td class=\"title\">" + videoLink(r.video_id, r.title) +
+        '<div class="sub">' + esc(r.channel || "") + "</div></td>" +
+        '<td class="num">' + hrs(r.age_hours) + '</td><td class="num">' + n(r.current_views) + "</td>" +
+        '<td class="num"><b>' + n(r.predicted_views_day7) + "</b>" +
+        (r.range_80pct ? '<div class="sub">' + n(r.range_80pct[0]) + "–" + n(r.range_80pct[1]) + "</div>" : "") + "</td>" +
+        "<td>" + verdictChip(r.verdict, r.breakout_score) + "</td></tr>";
+    }).join("");
+    return '<div class="row between"><div>' + head + "</div>" + modelBadge(d.model) + "</div>" +
+      (rows.length ? '<div class="tbl-wrap"><table><thead><tr><th>Video</th><th class="num">Age</th>' +
+        '<th class="num">Views now</th><th class="num">Day-7 forecast</th><th>Verdict</th></tr></thead><tbody>' +
+        body + "</tbody></table></div>" : '<div class="empty">No videos matched.</div>') + warning(d.model);
+  }
+
+  function historyView(d) {
+    var s = d.summary || {}, all = d.history || [];
+    var rows = all.filter(function (r) {
+      return state.statusFilter === "all" || r.outcome_status === state.statusFilter;
+    });
+    var pendingCount = (s.by_status && s.by_status.pending) || 0;
+    var dayBtns = [7, 14, 30].map(function (k) {
+      return '<button data-days="' + k + '" class="' + (d.days === k ? "on" : "") + '"' + (state.busy ? " disabled" : "") + ">" + k + "d</button>";
+    }).join("");
+    var filterBtns = [["all", "All"], ["resolved", "With outcome"], ["pending", "Waiting"]].map(function (f) {
+      return '<button data-filter="' + f[0] + '" class="' + (state.statusFilter === f[0] ? "on" : "") + '">' + f[1] + "</button>";
+    }).join("");
+    var table = rows.map(function (r) {
+      var err = null, errCls = "";
+      if (r.actual_views_day7 && r.predicted_views_day7 != null) {
+        err = (r.predicted_views_day7 - r.actual_views_day7) / Math.max(r.actual_views_day7, 1);
+        var a = Math.abs(err); errCls = a <= 0.25 ? "err-good" : a <= 0.6 ? "err-mid" : "err-bad";
+      }
+      var inRange = r.actual_views_day7 && r.range_low != null
+        ? (r.actual_views_day7 >= r.range_low && r.actual_views_day7 <= r.range_high ? "in range" : "outside range") : "";
+      var status = (r.outcome_status || "").replace("/", "");
+      return "<tr><td class=\"muted\" style=\"white-space:nowrap\">" + when(r.created_at) + "</td>" +
+        '<td class="title">' + videoLink(r.video_id, r.title) + '<div class="sub">' +
+        esc([r.channel, r.tool && r.tool.replace(/_/g, " ")].filter(Boolean).join(" · ")) + "</div></td>" +
+        '<td class="num">' + hrs(r.age_hours) + "</td>" +
+        '<td class="num"><b>' + n(r.predicted_views_day7) + "</b>" +
+        (r.range_low != null ? '<div class="sub">' + n(r.range_low) + "–" + n(r.range_high) + "</div>" : "") + "</td>" +
+        '<td class="num">' + (r.actual_views_day7 ? "<b>" + n(r.actual_views_day7) + "</b>" +
+          '<div class="sub">' + esc(inRange) + (r.actual_method === "interpolated" ? " · est." : "") + "</div>" : "—") + "</td>" +
+        '<td class="num ' + errCls + '">' + (err == null ? "—" : (err > 0 ? "+" : "") + Math.round(err * 100) + "%") + "</td>" +
+        '<td><span class="status s-' + esc(status) + '">' + esc(r.outcome_status === "n/a" ? "manual" : r.outcome_status) + "</span></td></tr>";
+    }).join("");
+    return '<div class="row between"><div><h1>Prediction history</h1><div class="sub">Last ' + esc(d.days) +
+      " days · outcomes are filled in once each video passes day 7</div></div>" + modelBadge(d.model) + "</div>" +
+      '<div class="tiles">' +
+      tile("Predictions", n(s.predictions), (s.videos || 0) + " videos") +
+      tile("With outcome", n(s.resolved), pendingCount + " still waiting for day 7") +
+      tile("Median error", s.median_abs_pct_error == null ? "—" : pct(s.median_abs_pct_error), "|forecast − actual| ÷ actual") +
+      tile("Inside 80% range", s.within_80pct_range == null ? "—" : pct(s.within_80pct_range), "target ≈ 80%") +
+      tile("Breakout calls", (s.breakouts_confirmed || 0) + " / " + (s.breakouts_predicted || 0), "confirmed / predicted") +
+      "</div>" + scatter(all) +
+      '<div class="row between" style="margin-top:12px"><div class="controls">' + filterBtns + '</div><div class="controls">' + dayBtns +
+      '<button data-refresh="1"' + (state.busy ? " disabled" : "") + ">" + (state.busy ? "Refreshing…" : "Refresh") + "</button></div></div>" +
+      (rows.length ? '<div class="tbl-wrap"><table><thead><tr><th>When</th><th>Video</th><th class="num">Age</th>' +
+        '<th class="num">Forecast</th><th class="num">Actual day 7</th><th class="num">Error</th><th>Status</th></tr></thead><tbody>' +
+        table + "</tbody></table></div>"
+        : '<div class="empty">' + (all.length ? "No predictions match this filter." :
+          "No predictions saved yet. Forecast a video and it will appear here.") + "</div>") + warning(d.model);
+  }
+
+  function scatter(rows) {
+    var pts = rows.filter(function (r) { return r.actual_views_day7 > 0 && r.predicted_views_day7 > 0; });
+    if (pts.length < 2) return "";
+    var W = 560, H = 220, P = 34;
+    var vals = [];
+    pts.forEach(function (r) { vals.push(r.actual_views_day7, r.predicted_views_day7); });
+    var lo = Math.log10(Math.min.apply(null, vals)) - 0.1, hi = Math.log10(Math.max.apply(null, vals)) + 0.1;
+    function sx(v) { return P + (Math.log10(v) - lo) / (hi - lo) * (W - P - 10); }
+    function sy(v) { return H - P + 6 - (Math.log10(v) - lo) / (hi - lo) * (H - P - 4); }
+    var dots = pts.map(function (r) {
+      var inside = r.range_low != null && r.actual_views_day7 >= r.range_low && r.actual_views_day7 <= r.range_high;
+      return '<circle cx="' + sx(r.actual_views_day7).toFixed(1) + '" cy="' + sy(r.predicted_views_day7).toFixed(1) +
+        '" r="4" fill="' + (inside ? "var(--good)" : "var(--warn)") + '" fill-opacity=".8"><title>' +
+        esc((r.title || r.video_id || "") + ": forecast " + n(r.predicted_views_day7) + ", actual " + n(r.actual_views_day7)) +
+        "</title></circle>";
+    }).join("");
+    var a = Math.pow(10, lo), b = Math.pow(10, hi);
+    return '<div class="section">Forecast vs actual (day 7, log scale)</div>' +
+      '<svg viewBox="0 0 ' + W + " " + H + '" width="100%" style="max-width:' + W + 'px;display:block" role="img" aria-label="Forecast versus actual views">' +
+      '<line x1="' + sx(a) + '" y1="' + sy(a) + '" x2="' + sx(b) + '" y2="' + sy(b) + '" stroke="var(--border)" stroke-dasharray="4 4"/>' +
+      '<line x1="' + P + '" y1="' + (H - P + 6) + '" x2="' + (W - 10) + '" y2="' + (H - P + 6) + '" stroke="var(--border)"/>' +
+      '<line x1="' + P + '" y1="8" x2="' + P + '" y2="' + (H - P + 6) + '" stroke="var(--border)"/>' +
+      '<text x="' + (W / 2) + '" y="' + (H - 4) + '" text-anchor="middle">actual views</text>' +
+      '<text x="10" y="' + (H / 2) + '" transform="rotate(-90 10 ' + (H / 2) + ')" text-anchor="middle">forecast</text>' +
+      '<text x="' + P + '" y="' + (H - P + 20) + '">' + n(a) + "</text>" +
+      '<text x="' + (W - 10) + '" y="' + (H - P + 20) + '" text-anchor="end">' + n(b) + "</text>" +
+      dots + "</svg>" +
+      '<div class="sub">Dashed line = perfect forecast. Green = actual landed inside the 80% range.</div>';
+  }
+
+  function bind() {
+    Array.prototype.forEach.call(root.querySelectorAll("a[data-url]"), function (el) {
+      el.addEventListener("click", function (e) { e.preventDefault(); openLink(el.getAttribute("data-url")); });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll("button[data-filter]"), function (el) {
+      el.addEventListener("click", function () { state.statusFilter = el.getAttribute("data-filter"); render(state.last); });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll("button[data-days]"), function (el) {
+      el.addEventListener("click", function () { callTool("prediction_history", { days: Number(el.getAttribute("data-days")) }); });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll("button[data-refresh]"), function (el) {
+      el.addEventListener("click", function () { callTool("prediction_history", { days: (state.last && state.last.days) || 30 }); });
+    });
+  }
+
+  function resize() {
+    notify("ui/notifications/size-changed", { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight });
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(document.body);
+
+  request("ui/initialize", {
+    protocolVersion: PROTOCOL,
+    appInfo: { name: "creator-momentum", version: "1.1.0" },
+    appCapabilities: {}
+  }).then(function (res) {
+    applyContext(res && res.hostContext);
+    notify("ui/notifications/initialized", {});
+  }).catch(function () { /* host without handshake: still render tool results */ });
+})();
+</script>
+</body>
+</html>

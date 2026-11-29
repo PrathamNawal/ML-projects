@@ -18,8 +18,7 @@ def api():
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(server, "_client", lambda: YouTubeClient(api_key="k", transport=httpx.MockTransport(handler)))
         server._cache.clear()
-        with TestClient(server.app) as client:
-            yield client
+        yield TestClient(server.app)  # REST only; MCP lifespan not needed
 
 
 def test_health_and_model(api):
@@ -67,4 +66,5 @@ def test_mcp_tools_registered():
     import asyncio
 
     names = {t.name for t in asyncio.run(server.mcp.list_tools())}
-    assert names == {"predict_video", "rising_videos", "channel_momentum", "predict_from_stats", "model_info"}
+    assert names == {"predict_video", "rising_videos", "channel_momentum", "prediction_history",
+                     "predict_from_stats", "model_info"}
