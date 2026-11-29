@@ -81,7 +81,7 @@ Everything below is the only work left for a human; the code already handles eac
 | 2 | Add it as a **GitHub secret** `YOUTUBE_API_KEY` | Collector workflow | Repo → *Settings → Secrets and variables → Actions → New repository secret* |
 | 3 | Add it as a **Render env var** `YOUTUBE_API_KEY` | Live MCP/REST tools | Render dashboard → `creator-momentum` → *Environment* → add → *Save* (redeploys) |
 | 4 | **Merge the PR into `master`** | GitHub only runs scheduled workflows on the default branch | GitHub PR page |
-| 5 | Point Render at `master` and set repo variable `CM_DEPLOY_BRANCH=master` | Retrained models are committed to the branch Render deploys | Render → *Settings → Branch*; GitHub → *Settings → Variables → Actions* |
+| 5 | Point Render at `master` | Retrained models are committed to `master` (override with repo variable `CM_DEPLOY_BRANCH` if you deploy another branch) | Render → `creator-momentum` → *Settings → Build & Deploy → Branch* |
 | 6 | *(Optional)* DagsHub MLflow | Hosted experiment tracking UI | Create a DagsHub repo, then add secrets `MLFLOW_TRACKING_URI` (`https://dagshub.com/<user>/<repo>.mlflow`), `MLFLOW_TRACKING_USERNAME`, `MLFLOW_TRACKING_PASSWORD` (a DagsHub token). Without them, runs are kept as a workflow artifact `mlflow-local`. |
 
 After step 4 the collector runs every 4 hours. The first real model is trained automatically once
