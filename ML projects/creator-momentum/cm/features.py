@@ -37,6 +37,10 @@ FEATURES = [
     "title_has_question",
     "title_has_exclaim",
     "title_hashtags",
+    # Channel's own recent performance (median day-7 views of its recent uploads of the same
+    # format). NaN when the channel has fewer than 3 labelled recent uploads.
+    "log_channel_recent_median",
+    "views_vs_channel_recent",
 ]
 CATEGORICAL = ["category_id"]
 
@@ -81,12 +85,30 @@ class Observation:
     channel_subs: float
     channel_views: float
     channel_videos: float
+    channel_id: str | None = None
+    channel_recent_median: float = float("nan")
+
+    @property
+    def is_short(self) -> bool:
+        return is_short_duration(self.duration_sec)
+
+    @property
+    def channel_baseline(self) -> tuple[float, str]:
+        """Best available 'usual views' for this channel: recent median, else lifetime average."""
+        recent = self.channel_recent_median
+        if recent is not None and not math.isnan(recent) and recent > 0:
+            return float(recent), "recent_median"
+        return self.channel_avg_views, "lifetime_average"
 
     @property
     def channel_avg_views(self) -> float:
         if not self.channel_videos or self.channel_videos <= 0:
             return float("nan")
         return self.channel_views / self.channel_videos
+
+
+def is_short_duration(duration_sec: float | None) -> bool:
+    return duration_sec is not None and not math.isnan(duration_sec) and 0 < duration_sec <= SHORTS_MAX_SECONDS
 
 
 def _log(x: float) -> float:
@@ -126,16 +148,19 @@ def featurize(obs: Observation) -> dict[str, float]:
         "log_channel_videos": _log(obs.channel_videos),
         "views_vs_channel_avg": (views / avg) if avg and not math.isnan(avg) and avg > 0 else float("nan"),
         "log_duration": _log(obs.duration_sec),
-        "is_short": float(
-            not math.isnan(obs.duration_sec) and 0 < obs.duration_sec <= SHORTS_MAX_SECONDS
-        ),
+        "is_short": float(obs.is_short),
         "category_id": float(obs.category_id) if obs.category_id is not None else float("nan"),
         "publish_hour_ist": float(published_ist.hour),
         "publish_dow_ist": float(published_ist.weekday()),
     }
     row.update(title_features(obs.title))
+    recent = obs.channel_recent_median
+    has_recent = recent is not None and not math.isnan(recent) and recent > 0
+    row["log_channel_recent_median"] = _log(recent) if has_recent else float("nan")
+    row["views_vs_channel_recent"] = views / recent if has_recent else float("nan")
     return row
 
 
-def to_matrix(rows: list[dict[str, float]]) -> np.ndarray:
-    return np.array([[r.get(f, np.nan) for f in FEATURES] for r in rows], dtype=float)
+def to_matrix(rows: list[dict[str, float]], features: list[str] | None = None) -> np.ndarray:
+    cols = features or FEATURES
+    return np.array([[r.get(f, np.nan) for f in cols] for r in rows], dtype=float)

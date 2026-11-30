@@ -39,7 +39,8 @@ def _title(rng: np.random.Generator, is_short: bool) -> str:
 
 
 def generate(n_channels: int = 1200, n_videos: int = 12000, seed: int = 7,
-             start: datetime | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+             start: datetime | None = None, corrupt_frac: float = 0.01) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """corrupt_frac of videos get a 30% view-count reversal, to exercise data validation."""
     rng = np.random.default_rng(seed)
     start = start or datetime(2026, 10, 1, tzinfo=timezone.utc)
     cats = np.array(list(_CATEGORY_WEIGHTS))
@@ -77,11 +78,14 @@ def generate(n_channels: int = 1200, n_videos: int = 12000, seed: int = 7,
         videos.append(dict(video_id=vid, channel_id=ch_ids[c], published_at=published.isoformat(),
                            title=title, duration_sec=duration, category_id=int(ch_cat[c])))
         ages = np.arange(rng.uniform(0.2, 4.0), config.TRACK_UNTIL_HOURS, 4.0)
+        corrupt_at = int(rng.integers(5, 20)) if rng.random() < corrupt_frac else -1
         prev = 0.0
         for age in ages:
             frac = (1 - np.exp(-((age / tau) ** k))) / norm
             views = max(prev, final_views * frac * float(np.exp(rng.normal(0, 0.02))))
             prev = views
+            if len(snaps) and corrupt_at == int(round((age - ages[0]) / 4.0)):
+                views *= 0.7  # simulated YouTube spam-view removal
             snaps.append(dict(
                 video_id=vid, observed_at=(published + timedelta(hours=float(age))).isoformat(),
                 age_hours=float(age), views=round(views), likes=round(views * like_rate),

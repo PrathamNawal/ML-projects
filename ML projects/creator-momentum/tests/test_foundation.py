@@ -1,0 +1,132 @@
+"""Tests for the model-foundation guarantees (P0/P1 review items).
+
+Each test pins down one property that would otherwise fail silently:
+leakage-free splits, time-respecting channel baselines, data validation,
+calibrated intervals, the champion/challenger gate, model signature checks,
+the scorecard decision rule and adaptive collection.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+import joblib
+import numpy as np
+import pandas as pd
+import pytest
+
+from cm import collect, scorecard, synthetic
+from cm.dataset import attach_channel_recent, build_training_frame, validate, video_outcomes
+from cm.model import ModelSignatureError, MomentumModel
+from cm.train import release_gate, time_split, train
+
+T0 = datetime(2026, 11, 1, tzinfo=timezone.utc)
+
+
+def _series(vid: str, views: list[float], start_age: float = 2.0, step: float = 8.0) -> list[dict]:
+    return [{"video_id": vid, "observed_at": (T0 + timedelta(hours=start_age + i * step)).isoformat(),
+             "age_hours": start_age + i * step, "views": v, "likes": v / 20, "comments": v / 200,
+             "channel_subs": 1e5, "channel_views": 1e7, "channel_videos": 100} for i, v in enumerate(views)]
+
+
+def _video(vid: str, channel: str = "UCc", hours_after: float = 0.0, duration: float = 600) -> dict:
+    return {"video_id": vid, "channel_id": channel, "published_at": (T0 + timedelta(hours=hours_after)).isoformat(),
+            "title": "t", "duration_sec": duration, "category_id": 24}
+
+
+def test_validation_drops_reversals_and_frozen_counters():
+    growing = list(np.linspace(100, 5000, 25))
+    reversed_ = growing.copy()
+    reversed_[10] = reversed_[9] * 0.5          # 50% drop -> unreliable series
+    frozen = [700.0] * 25                       # stuck counter for 200h
+    videos = pd.DataFrame([_video("ok"), _video("rev"), _video("frz")])
+    snaps = pd.DataFrame(_series("ok", growing) + _series("rev", reversed_) + _series("frz", frozen))
+    v, s, report = validate(videos, snaps)
+    assert set(s["video_id"]) == {"ok"}
+    assert report["dropped_videos"]["view_count_reversal"] == 1
+    assert report["dropped_videos"]["frozen_counter"] == 1
+    assert report["drop_rate"] == pytest.approx(2 / 3, abs=1e-3)
+
+
+def test_channel_recent_median_uses_only_earlier_uploads():
+    # Five uploads of one channel, each with a different day-7 outcome.
+    finals = [1000, 2000, 3000, 100000, 5000]
+    videos = pd.DataFrame([_video(f"v{i}", hours_after=24 * i) for i in range(5)])
+    rows = []
+    for i, f in enumerate(finals):
+        rows += _series(f"v{i}", list(np.linspace(f / 10, f, 25)))
+    out = attach_channel_recent(video_outcomes(videos, pd.DataFrame(rows))).set_index("video_id")
+    day7 = np.expm1(out["final_log_views"])                               # labels at 168h
+    assert np.isnan(out.loc["v2", "channel_recent_median"])            # only 2 earlier uploads
+    assert out.loc["v3", "channel_recent_median"] == pytest.approx(np.median(day7[["v0", "v1", "v2"]]), rel=1e-6)
+    # v4's baseline includes v3's outlier but never v4 itself.
+    assert out.loc["v4", "channel_recent_median"] == pytest.approx(np.median(day7[["v0", "v1", "v2", "v3"]]), rel=1e-6)
+    assert out.loc["v4", "channel_recent_median"] != pytest.approx(np.median(day7), rel=1e-3)
+
+
+def test_splits_never_share_a_video_and_respect_time():
+    videos, snaps = synthetic.generate(n_channels=40, n_videos=300, seed=3)
+    frame = build_training_frame(videos, snaps)
+    fit, cal, test = time_split(frame)
+    ids = [set(x["video_id"]) for x in (fit, cal, test)]
+    assert not (ids[0] & ids[1]) and not (ids[1] & ids[2]) and not (ids[0] & ids[2])
+    assert fit["published_at"].max() <= cal["published_at"].min() <= test["published_at"].min()
+    # every video carries total weight 1
+    assert frame.groupby("video_id")["weight"].sum().round(6).eq(1.0).all()
+
+
+def test_end_to_end_training_is_calibrated_and_gated(tmp_path):
+    videos, snaps = synthetic.generate(n_channels=150, n_videos=1500, seed=11)
+    result = train(videos, snaps, "synthetic", tmp_path / "model")
+    assert result["promoted"], result.get("reason")
+    m = result["metrics"]
+    assert 0.70 <= m["coverage_80pct_interval"] <= 0.90
+    assert m["improvement_vs_baseline"] > 0.05 and m["improvement_ci90"][0] > 0
+    assert {g["name"] for g in result["gate"]} >= {"beats_baseline", "calibrated_interval", "data_quality"}
+    assert "label_yield" in result["scorecard"] and result["recommendation"]
+    model = MomentumModel.load(tmp_path / "model")
+    assert model.calibration and model.channels                     # conformal offsets + channel table shipped
+    assert model.metadata["manifest"]["config"]["split"] == [0.7, 0.15, 0.15]
+
+
+def test_gate_blocks_regression_against_champion():
+    slices = {"format=short": {"videos": 100, "mae_model": 0.30, "mae_baseline": 0.4}}
+    champion = {"mae_log_growth_model": 0.20, "slices": slices}
+    worse_slice = {"format=short": {"videos": 100, "mae_model": 0.40, "mae_baseline": 0.4}}
+    challenger = {"improvement_vs_baseline": 0.2, "coverage_80pct_interval": 0.8,
+                  "mae_log_growth_model": 0.19, "slices": worse_slice}
+    checks = {c["name"]: c["passed"] for c in release_gate(challenger, champion, {"drop_rate": 0.01}, "real")}
+    assert checks["no_regression_vs_champion"] is True
+    assert checks["no_slice_regression"] is False
+    challenger["mae_log_growth_model"] = 0.25
+    checks = {c["name"]: c["passed"] for c in release_gate(challenger, champion, {"drop_rate": 0.01}, "real")}
+    assert checks["no_regression_vs_champion"] is False
+
+
+def test_signature_check_refuses_incompatible_bundles(tmp_path):
+    bundle = joblib.load("models/current/model.joblib")
+    meta = {"sklearn_version": "1.9.1"}
+    MomentumModel(bundle, meta)  # current bundle is valid
+    with pytest.raises(ModelSignatureError):
+        MomentumModel({**bundle, "features": bundle["features"] + ["not_a_feature"]}, meta)
+    with pytest.raises(ModelSignatureError):
+        MomentumModel(bundle, {"sklearn_version": "0.24.2"})
+
+
+def test_scorecard_status_and_decision_rule():
+    assert scorecard.status("label_yield", 0.8) == "green"
+    assert scorecard.status("label_yield", 0.4) == "red"
+    assert scorecard.status("interval_coverage", 0.79) == "green"
+    assert scorecard.status("interval_coverage", 0.65) == "red"
+    card = scorecard.card({"label_yield": 0.4, "improvement_vs_baseline": 0.02})
+    assert scorecard.recommendation(card).startswith("Invest in data")
+    card = scorecard.card({"label_yield": 0.9, "improvement_vs_baseline": 0.02})
+    assert "invest in features/model" in scorecard.recommendation(card)
+
+
+def test_adaptive_channel_check_interval():
+    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    assert collect.check_interval_hours(pd.Timestamp(now - timedelta(days=1)), now) == 4
+    assert collect.check_interval_hours(pd.Timestamp(now - timedelta(days=7)), now) == 12
+    assert collect.check_interval_hours(pd.Timestamp(now - timedelta(days=30)), now) == 24
+    assert collect.check_interval_hours(None, now) == 12

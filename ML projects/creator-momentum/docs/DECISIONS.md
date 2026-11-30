@@ -81,3 +81,34 @@ ranked list or the history dashboard depending on the shape of the tool result. 
 test. History controls call `prediction_history` through the host (`tools/call`), so filters reload in place.
 Tools still return JSON text, so clients without MCP Apps lose nothing. The protocol was verified in a headless
 browser against a mock host: handshake, rendering, filters and the app-initiated tool call.
+
+### 16. Leakage-free validation: split by video and by time, never by row
+Each video contributes up to 8 rows. The previous random-row early-stopping split put the same video on both
+sides, which inflated validation scores and let training run on (400 trees against 100–125 after the fix). Splits are
+now fit, calibrate and test by video publish time, and each video carries total weight 1.
+
+### 17. Conformalised prediction intervals
+Independently trained quantile models covered only 72% of outcomes against an 80% target. Split-conformal offsets
+per age bucket, estimated on the calibration videos, fix the coverage (79–80%) without retraining. Coverage is
+both a release-gate check and a monitored metric.
+
+### 18. Channel baseline from the channel's own earlier uploads
+Lifetime views ÷ videos is distorted by old viral hits and by mixing Shorts with long-form. The baseline is now the
+median day-7 views of the channel's earlier labelled uploads of the same format. It is computed with only earlier
+videos, so a video's own label can't leak in. A lookup table ships in the model bundle for serving, and the
+fallback is flagged in responses.
+
+### 19. Champion/challenger release gate with segment non-regression
+Beating a fixed baseline isn't enough. A retrained model must also be no worse than the deployed real-data model on
+the same test videos, overall and in every segment with at least 30 videos. It must also be calibrated, and its
+data must pass validation.
+
+### 20. Success-metric scorecard with an investment decision rule
+Three layers (data foundation, model quality, release safety) with green and red thresholds. A fixed rule says
+where to invest: data first, then the model, otherwise maintain. The scorecard is computed at every training run
+and every weekly monitoring run. See [SUCCESS_METRICS.md](SUCCESS_METRICS.md).
+
+### 21. Collection tuned for early coverage and less trending bias
+Channels that uploaded in the last 3 days are checked every 4 hours, others every 12 hours, and dormant channels
+every 24 hours. Channels stay tracked by recent activity, not only while they trend. Each video records when and how
+it was discovered, so early coverage and sampling bias can be measured.

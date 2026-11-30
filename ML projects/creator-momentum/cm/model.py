@@ -1,4 +1,12 @@
-"""Load a trained model bundle and turn observations into forecasts."""
+"""Load a trained model bundle and turn observations into calibrated forecasts.
+
+Bundle (models/current/model.joblib):
+  models       {"0.1"|"0.5"|"0.9": fitted regressor}  (log-growth quantiles)
+  baseline     median-growth table used by the release gate
+  features     ordered feature names the models were trained on
+  calibration  conformal offsets per age bucket (widen/narrow the q10-q90 band)
+  channels     channel_id -> {"short"|"long": [recent median day-7 views, n]}
+"""
 
 from __future__ import annotations
 
@@ -8,11 +16,16 @@ from pathlib import Path
 
 import joblib
 import numpy as np
+import sklearn
 
 from . import config
-from .features import Observation, featurize, to_matrix
+from .features import FEATURES, Observation, featurize, to_matrix
 
 AGE_BUCKETS = [1, 3, 6, 12, 24, 48, 96]
+
+
+class ModelSignatureError(RuntimeError):
+    pass
 
 
 def age_bucket(age_hours: np.ndarray) -> np.ndarray:
@@ -35,6 +48,10 @@ class MomentumModel:
     def __init__(self, bundle: dict, metadata: dict):
         self.bundle = bundle
         self.metadata = metadata
+        self.features: list[str] = bundle.get("features") or metadata.get("features") or FEATURES
+        self.calibration: dict = bundle.get("calibration") or {}
+        self.channels: dict = bundle.get("channels") or {}
+        self._check_signature()
 
     @classmethod
     def load(cls, model_dir: Path | str = config.MODEL_DIR) -> "MomentumModel":
@@ -43,17 +60,52 @@ class MomentumModel:
         metadata = json.loads((model_dir / "metadata.json").read_text())
         return cls(bundle, metadata)
 
-    def predict_growth(self, X: np.ndarray) -> np.ndarray:
-        """Return an (n, 3) array of log-growth quantiles (q10, q50, q90)."""
+    def _check_signature(self) -> None:
+        """Fail fast if the bundle cannot be served correctly by this code."""
+        missing = [f for f in self.features if f not in FEATURES]
+        if missing:
+            raise ModelSignatureError(f"model expects features this code does not produce: {missing}")
+        trained = self.metadata.get("sklearn_version", "")
+        if trained and trained.split(".")[:2] != sklearn.__version__.split(".")[:2]:
+            raise ModelSignatureError(f"model trained with scikit-learn {trained}, runtime has {sklearn.__version__}")
+        for q in config.QUANTILES:
+            if str(q) not in self.bundle.get("models", {}):
+                raise ModelSignatureError(f"model bundle lacks the q={q} model")
+
+    # --- Channel baseline -------------------------------------------------------------
+    def channel_recent_median(self, channel_id: str | None, is_short: bool) -> float:
+        entry = self.channels.get(channel_id or "", {}).get("short" if is_short else "long")
+        return float(entry[0]) if entry else float("nan")
+
+    def enrich(self, obs: Observation) -> Observation:
+        if obs.channel_id and (obs.channel_recent_median is None or math.isnan(obs.channel_recent_median)):
+            obs.channel_recent_median = self.channel_recent_median(obs.channel_id, obs.is_short)
+        return obs
+
+    # --- Prediction ---------------------------------------------------------------------
+    def predict_growth(self, X: np.ndarray, calibrated: bool = True) -> np.ndarray:
+        """(n, 3) log-growth quantiles (q10, q50, q90). X columns follow self.features."""
         preds = np.column_stack([self.bundle["models"][str(q)].predict(X) for q in config.QUANTILES])
-        preds = np.sort(np.clip(preds, 0.0, None), axis=1)  # enforce q10 <= q50 <= q90 and no shrinkage
+        if calibrated and self.calibration:
+            buckets = age_bucket(X[:, self.features.index("age_hours")])
+            default = self.calibration.get("all", 0.0)
+            off = np.array([self.calibration.get(str(int(b)), default) for b in buckets])
+            preds[:, 0] -= off
+            preds[:, 2] += off
+        preds = np.clip(preds, 0.0, None)  # views never shrink
+        preds[:, 0] = np.minimum(preds[:, 0], preds[:, 1])
+        preds[:, 2] = np.maximum(preds[:, 2], preds[:, 1])
         return preds
 
+    def matrix(self, rows: list[dict]) -> np.ndarray:
+        return to_matrix(rows, self.features)
+
     def predict(self, observations: list[Observation]) -> list[dict]:
+        observations = [self.enrich(o) for o in observations]
         rows = [featurize(o) for o in observations]
-        growth = self.predict_growth(to_matrix(rows))
+        growth = self.predict_growth(self.matrix(rows)) if rows else np.empty((0, 3))
         results = []
-        for obs, row, g in zip(observations, rows, growth):
+        for obs, g in zip(observations, growth):
             views = max(obs.views or 0.0, 0.0)
             notes = []
             if obs.age_hours >= config.HORIZON_HOURS:
@@ -65,15 +117,18 @@ class MomentumModel:
                     notes.append("Video is under 1 hour old; forecasts are very uncertain this early.")
                 elif obs.age_hours > config.MAX_OBS_AGE_HOURS:
                     notes.append("Video is over 4 days old; the model was trained on younger videos.")
-            avg = obs.channel_avg_views
-            breakout = mid / avg if avg and not math.isnan(avg) and avg > 0 else float("nan")
+            base, base_kind = obs.channel_baseline
+            breakout = mid / base if base and not math.isnan(base) and base > 0 else float("nan")
+            if base_kind == "lifetime_average":
+                notes.append("Breakout score uses the channel's lifetime average (no recent upload history yet).")
             results.append({
                 "age_hours": round(obs.age_hours, 1),
                 "current_views": int(views),
                 "predicted_views_day7": int(round(mid)),
                 "range_80pct": [int(round(low)), int(round(high))],
                 "growth_multiple": round(mid / views, 2) if views > 0 else None,
-                "channel_avg_views": int(avg) if avg and not math.isnan(avg) else None,
+                "channel_avg_views": int(base) if base and not math.isnan(base) else None,
+                "channel_baseline": base_kind,
                 "breakout_score": round(breakout, 2) if not math.isnan(breakout) else None,
                 "verdict": verdict(breakout),
                 "notes": notes,
@@ -82,5 +137,5 @@ class MomentumModel:
 
     def info(self) -> dict:
         keep = ["version", "data_source", "trained_at", "n_videos", "n_rows", "train_window", "metrics",
-                "horizon_hours", "model_type", "warning"]
+                "horizon_hours", "model_type", "warning", "scorecard", "recommendation", "gate"]
         return {k: self.metadata.get(k) for k in keep if k in self.metadata}
