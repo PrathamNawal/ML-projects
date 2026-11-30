@@ -15,11 +15,13 @@ Pipeline:
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import numpy as np
 import pandas as pd
 
 from . import config
-from .features import FEATURES, Observation, featurize, is_short_duration, parse_time
+from .features import MODEL_FEATURES, Observation, featurize, is_short_duration, parse_time
 
 SNAPSHOT_COLUMNS = [
     "video_id", "observed_at", "age_hours", "views", "likes", "comments",
@@ -30,8 +32,11 @@ VIDEO_COLUMNS = ["video_id", "channel_id", "published_at", "title", "duration_se
 MAX_VIEW_REVERSAL = 0.05     # a >5% drop in views means the series is unreliable
 FROZEN_MIN_SPAN_HOURS = 24   # identical counts for this long while young = frozen counter
 MIN_CHANNEL_HISTORY = 3      # uploads needed before a channel's recent median is trusted
-OUTPUT_COLUMNS = FEATURES + ["target", "final_log_views", "video_id", "channel_id", "published_at",
-                             "weight", "label_gap_hours", "first_obs_age_hours", "has_recent_baseline"]
+OUTPUT_COLUMNS = MODEL_FEATURES + ["target", "final_log_views", "video_id", "channel_id", "published_at",
+                                   "weight", "label_gap_hours", "first_obs_age_hours", "has_recent_baseline"]
+PAIR_COLUMNS = MODEL_FEATURES + ["target", "video_id", "channel_id", "published_at", "weight",
+                                 "horizon_hours", "target_observed_at", "has_recent_baseline"]
+MIN_PAIR_HORIZON_HOURS = 3.0   # shorter gaps are mostly snapshot noise
 
 
 # --- Validation -----------------------------------------------------------------------
@@ -201,3 +206,77 @@ def build_training_frame(videos: pd.DataFrame, snapshots: pd.DataFrame, max_rows
 def count_labelled_videos(videos: pd.DataFrame, snapshots: pd.DataFrame) -> int:
     out = video_outcomes(videos, snapshots)
     return int(out["final_log_views"].notna().sum()) if not out.empty else 0
+
+
+def build_pair_frame(videos: pd.DataFrame, snapshots: pd.DataFrame, outcomes: pd.DataFrame | None = None,
+                     max_inputs: int = 4, max_targets: int = 6, seed: int = 23) -> pd.DataFrame:
+    """Multi-horizon training pairs from real view-over-time snapshots.
+
+    For each video: input = an early snapshot (1-96h old); target = a LATER snapshot of the same video
+    (>= 3h later, <= 200h old). Target value = log growth between the two (view counts made monotone).
+    Features include the target age, so one model learns the whole growth curve and day-7 is just
+    target_age = 168. Works before any video has reached day 7. Every video carries total weight 1.
+    """
+    if videos.empty or snapshots.empty:
+        return pd.DataFrame(columns=PAIR_COLUMNS)
+    rng = np.random.default_rng(seed)
+    if outcomes is None:
+        outcomes = video_outcomes(videos, snapshots)
+    if "channel_recent_median" not in outcomes:
+        outcomes = attach_channel_recent(outcomes)
+    recent_by_video = outcomes.set_index("video_id")["channel_recent_median"]
+    meta = videos.drop_duplicates("video_id").set_index("video_id")
+    rows: list[dict] = []
+    for video_id, g in snapshots.groupby("video_id", sort=False):
+        if video_id not in meta.index:
+            continue
+        g = g.dropna(subset=["views"]).sort_values("age_hours")
+        if len(g) < 2:
+            continue
+        ages = g["age_hours"].to_numpy(dtype=float)
+        logv = np.log1p(np.maximum.accumulate(g["views"].to_numpy(dtype=float)))
+        inputs = np.where((ages >= config.MIN_OBS_AGE_HOURS) & (ages <= config.MAX_OBS_AGE_HOURS))[0]
+        if len(inputs) > max_inputs:
+            inputs = np.sort(rng.choice(inputs, max_inputs, replace=False))
+        m = meta.loc[video_id]
+        published = parse_time(str(m["published_at"]))
+        recent = float(recent_by_video.get(video_id, np.nan))
+        video_rows = []
+        for i in inputs:
+            later = np.where((ages >= ages[i] + MIN_PAIR_HORIZON_HOURS) & (ages <= config.LABEL_WINDOW_HOURS[1]))[0]
+            if len(later) == 0:
+                continue
+            # Targets aligned with what the product asks for: the snapshot nearest each forecast
+            # checkpoint (24h ... 168h, within 6h), plus one random later snapshot for continuity.
+            chosen = []
+            for t in config.TRAJECTORY_HOURS:
+                if t <= ages[i] + MIN_PAIR_HORIZON_HOURS:
+                    continue
+                k = later[np.argmin(np.abs(ages[later] - t))]
+                if abs(ages[k] - t) <= 6 and k not in chosen:
+                    chosen.append(k)
+            extra = [k for k in later if k not in chosen]
+            if extra:
+                chosen.append(int(rng.choice(extra)))
+            later = np.array(sorted(chosen[: max_targets]), dtype=int) if chosen else later[:0]
+            snap = g.iloc[i]
+            obs = Observation(
+                views=float(np.expm1(logv[i])), likes=float(snap["likes"]), comments=float(snap["comments"]),
+                age_hours=float(ages[i]), published_at=published, duration_sec=float(m["duration_sec"]),
+                category_id=int(m["category_id"]), title=str(m["title"]),
+                channel_subs=float(snap["channel_subs"]), channel_views=float(snap["channel_views"]),
+                channel_videos=float(snap["channel_videos"]), channel_id=str(m["channel_id"]),
+                channel_recent_median=recent,
+            )
+            for j in later:
+                row = featurize(obs, target_age=float(ages[j]))
+                row.update({"target": float(logv[j] - logv[i]), "video_id": video_id,
+                            "channel_id": str(m["channel_id"]), "published_at": published,
+                            "horizon_hours": float(ages[j] - ages[i]),
+                            "target_observed_at": published + timedelta(hours=float(ages[j])),
+                            "has_recent_baseline": bool(not np.isnan(recent))})
+                video_rows.append(row)
+        for r in video_rows:
+            r["weight"] = 1.0 / len(video_rows)
+        rows.extend(video_rows)
+    return pd.DataFrame(rows, columns=PAIR_COLUMNS)

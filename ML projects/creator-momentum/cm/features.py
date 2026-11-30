@@ -42,7 +42,12 @@ FEATURES = [
     "log_channel_recent_median",
     "views_vs_channel_recent",
 ]
+# Multi-horizon formulation: the model predicts growth from the observation age to ANY later
+# target age. Day-7 forecasts use target_age_hours = 168; trajectories use 24/48/72/120/168.
+HORIZON_FEATURES = ["target_age_hours", "log_horizon_hours"]
+MODEL_FEATURES = FEATURES + HORIZON_FEATURES
 CATEGORICAL = ["category_id"]
+DEFAULT_TARGET_AGE_HOURS = 168.0
 
 # YouTube Shorts can be up to 3 minutes; the API does not flag Shorts directly.
 SHORTS_MAX_SECONDS = 180
@@ -132,7 +137,7 @@ def title_features(title: str) -> dict[str, float]:
     }
 
 
-def featurize(obs: Observation) -> dict[str, float]:
+def featurize(obs: Observation, target_age: float = DEFAULT_TARGET_AGE_HOURS) -> dict[str, float]:
     age = max(obs.age_hours, 0.01)
     views = max(obs.views or 0.0, 0.0)
     published_ist = parse_time(obs.published_at).astimezone(IST)
@@ -158,6 +163,8 @@ def featurize(obs: Observation) -> dict[str, float]:
     has_recent = recent is not None and not math.isnan(recent) and recent > 0
     row["log_channel_recent_median"] = _log(recent) if has_recent else float("nan")
     row["views_vs_channel_recent"] = views / recent if has_recent else float("nan")
+    row["target_age_hours"] = float(target_age)
+    row["log_horizon_hours"] = math.log1p(max(float(target_age) - age, 0.0))
     return row
 
 

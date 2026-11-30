@@ -19,9 +19,10 @@ import numpy as np
 import sklearn
 
 from . import config
-from .features import FEATURES, Observation, featurize, to_matrix
+from .features import FEATURES, MODEL_FEATURES, Observation, featurize, to_matrix
 
 AGE_BUCKETS = [1, 3, 6, 12, 24, 48, 96]
+HORIZON_BUCKETS = [24, 72]  # forecast horizon buckets: <=24h, 24-72h, >72h
 
 
 class ModelSignatureError(RuntimeError):
@@ -30,6 +31,10 @@ class ModelSignatureError(RuntimeError):
 
 def age_bucket(age_hours: np.ndarray) -> np.ndarray:
     return np.digitize(age_hours, AGE_BUCKETS)
+
+
+def horizon_bucket(h: np.ndarray) -> np.ndarray:
+    return np.digitize(h, HORIZON_BUCKETS)
 
 
 def verdict(breakout: float | None) -> str:
@@ -62,7 +67,7 @@ class MomentumModel:
 
     def _check_signature(self) -> None:
         """Fail fast if the bundle cannot be served correctly by this code."""
-        missing = [f for f in self.features if f not in FEATURES]
+        missing = [f for f in self.features if f not in MODEL_FEATURES]
         if missing:
             raise ModelSignatureError(f"model expects features this code does not produce: {missing}")
         trained = self.metadata.get("sklearn_version", "")
@@ -87,9 +92,14 @@ class MomentumModel:
         """(n, 3) log-growth quantiles (q10, q50, q90). X columns follow self.features."""
         preds = np.column_stack([self.bundle["models"][str(q)].predict(X) for q in config.QUANTILES])
         if calibrated and self.calibration:
-            buckets = age_bucket(X[:, self.features.index("age_hours")])
+            ages = X[:, self.features.index("age_hours")]
+            buckets = age_bucket(ages)
+            target = (X[:, self.features.index("target_age_hours")] if "target_age_hours" in self.features
+                      else np.full(len(ages), config.HORIZON_HOURS))
+            hbuckets = horizon_bucket(target - ages)
             default = self.calibration.get("all", 0.0)
-            off = np.array([self.calibration.get(str(int(b)), default) for b in buckets])
+            off = np.array([self.calibration.get(f"{int(b)}|{int(h)}", self.calibration.get(str(int(b)), default))
+                            for b, h in zip(buckets, hbuckets)])
             preds[:, 0] -= off
             preds[:, 2] += off
         preds = np.clip(preds, 0.0, None)  # views never shrink
@@ -100,6 +110,23 @@ class MomentumModel:
     def matrix(self, rows: list[dict]) -> np.ndarray:
         return to_matrix(rows, self.features)
 
+    @property
+    def multi_horizon(self) -> bool:
+        return "target_age_hours" in self.features
+
+    def trajectory(self, obs: Observation, hours=config.TRAJECTORY_HOURS) -> list[dict]:
+        """Forecast curve: views at each future checkpoint (monotone in time). Multi-horizon models only."""
+        targets = [float(h) for h in hours if h > obs.age_hours + 1]
+        if not targets or not self.multi_horizon:
+            return []
+        views = max(obs.views or 0.0, 0.0)
+        growth = self.predict_growth(self.matrix([featurize(obs, target_age=t) for t in targets]))
+        growth = np.maximum.accumulate(growth, axis=0)  # views can't fall as time passes
+        return [{"age_hours": t, "views": int(round(np.expm1(np.log1p(views) + g[1]))),
+                 "range_80pct": [int(round(np.expm1(np.log1p(views) + g[0]))),
+                                 int(round(np.expm1(np.log1p(views) + g[2])))]}
+                for t, g in zip(targets, growth)]
+
     def predict(self, observations: list[Observation]) -> list[dict]:
         observations = [self.enrich(o) for o in observations]
         rows = [featurize(o) for o in observations]
@@ -108,11 +135,16 @@ class MomentumModel:
         for obs, g in zip(observations, growth):
             views = max(obs.views or 0.0, 0.0)
             notes = []
+            traj: list[dict] = []
             if obs.age_hours >= config.HORIZON_HOURS:
                 low = mid = high = views
                 notes.append("Video is already older than 7 days; showing its current views.")
             else:
                 low, mid, high = (float(np.expm1(np.log1p(views) + x)) for x in g)
+                traj = self.trajectory(obs)
+                if traj and traj[-1]["age_hours"] == config.HORIZON_HOURS:
+                    mid = float(traj[-1]["views"])  # keep the curve and the headline number consistent
+                    low, high = (float(v) for v in traj[-1]["range_80pct"])
                 if obs.age_hours < config.MIN_OBS_AGE_HOURS:
                     notes.append("Video is under 1 hour old; forecasts are very uncertain this early.")
                 elif obs.age_hours > config.MAX_OBS_AGE_HOURS:
@@ -131,11 +163,12 @@ class MomentumModel:
                 "channel_baseline": base_kind,
                 "breakout_score": round(breakout, 2) if not math.isnan(breakout) else None,
                 "verdict": verdict(breakout),
+                "trajectory": traj if obs.age_hours < config.HORIZON_HOURS else [],
                 "notes": notes,
             })
         return results
 
     def info(self) -> dict:
-        keep = ["version", "data_source", "trained_at", "n_videos", "n_rows", "train_window", "metrics",
+        keep = ["version", "data_source", "mode", "data", "trained_at", "n_videos", "n_rows", "train_window", "metrics",
                 "horizon_hours", "model_type", "warning", "scorecard", "recommendation", "gate"]
         return {k: self.metadata.get(k) for k in keep if k in self.metadata}

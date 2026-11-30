@@ -25,10 +25,10 @@ from pathlib import Path
 import pandas as pd
 
 from . import config, scorecard, storage
-from .dataset import attach_channel_recent, build_training_frame, validate, video_outcomes
+from .dataset import attach_channel_recent, build_pair_frame, build_training_frame, validate, video_outcomes
 from .features import FEATURES
 from .model import MomentumModel
-from .train import evaluate
+from .train import evaluate, evaluate_horizons, fit_pair_baseline
 
 DRIFT_SHARE_LIMIT = 0.3
 ACCURACY_DEGRADATION_LIMIT = 1.25
@@ -64,6 +64,15 @@ def run(videos: pd.DataFrame, snapshots: pd.DataFrame, model: MomentumModel, rep
     result["foundation"] = foundation
     frame = build_training_frame(videos, snapshots, max_rows_per_video=4, outcomes=outcomes)
     model_part: dict = {}
+    # Real view-over-time accuracy at every horizon: available from the first days of collection.
+    pairs = build_pair_frame(videos, snapshots, outcomes=outcomes)
+    if not pairs.empty:
+        recent_pairs = pairs[pd.to_datetime(pairs["target_observed_at"], utc=True) >= now - timedelta(days=7)]
+        if recent_pairs["video_id"].nunique() >= 20:
+            baseline = model.bundle.get("pair_baseline") or fit_pair_baseline(recent_pairs)
+            result["live_horizons"] = evaluate_horizons(model, baseline, recent_pairs)
+            result["live_horizons"]["baseline"] = ("trained" if model.bundle.get("pair_baseline")
+                                                   else "in-sample (optimistic baseline)")
     if frame.empty:
         result["status"] = "no labelled real data yet (collector needs ~8 days after the API key is added)"
     else:

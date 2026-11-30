@@ -19,7 +19,7 @@ early, directly from Claude.
 
 | You ask Claude | Tool used |
 |---|---|
-| "This video went up 6 hours ago — where will it be in a week? Is it a breakout?" | `predict_video` |
+| "This video went up 6 hours ago — where will it be in a week? Is it a breakout?" | `predict_video` (forecast card with a 24h → 7d view curve) |
 | "What's breaking out in Indian Education / Tech / Gaming right now?" | `rising_videos` |
 | "Is @somecreator gaining or losing momentum?" | `channel_momentum` |
 | "A video has 12k views after 10 hours, channel has 250k subs… forecast it." | `predict_from_stats` (no API key needed) |
@@ -60,7 +60,7 @@ flowchart LR
 |---|---|---|
 | **Collect** | Every 4h: read India's trending charts to discover channels, then track *all* new uploads of those channels (hits and flops) and snapshot views, likes and comments until each video is about 8 days old. Recently active channels are checked every 4h, others every 12h and dormant channels every 24h. Channels stay tracked by activity, not just while trending. Each video records when and how it was found. | `cm/collect.py` |
 | **Store** | Snapshots are parquet assets on the `creator-momentum-data` GitHub Release. Anything older than 30 days is deleted (YouTube API policy). | `cm/storage.py` |
-| **Train** | Daily. The label is views at 168h (interpolated), and each early observation (1–96h) becomes a row, with each video weighted 1 in total. Videos are split by time into fit 70%, calibrate 15% and test 15%. Three quantile models (10/50/90%) with early stopping on later videos and a conformal 80% interval. Evaluation uses a bootstrap CI, 3 rolling backtest folds, per-segment results and breakout precision. | `cm/dataset.py`, `cm/train.py` |
+| **Train** | Daily, **multi-horizon**: from every pair of real snapshots of a video, learn growth from age *a* to any later age *T* (day 7 = 168h). A **shadow** model is trained, evaluated per horizon and kept as an artifact until 1,000 videos have day-7 labels; after that, day-7 mode releases through the gate. Each video is weighted 1 in total. Videos are split by time into fit 70%, calibrate 15% and test 15%. Three quantile models (10/50/90%) with early stopping on later videos and a conformal 80% interval. Evaluation uses a bootstrap CI, 3 rolling backtest folds, per-segment results and breakout precision. | `cm/dataset.py`, `cm/train.py` |
 | **Validate** | Drop corrupted series (view-count reversals, frozen counters) and report the drop rate. | `cm/dataset.py` |
 | **Gate & register** | Release gate: beat the baseline by ≥5%, calibrated 80% range, data quality, and no regression against the deployed model overall or in any segment. Never replace a real-data model with a synthetic one. The promoted bundle (models, conformal offsets, channel baseline table, data fingerprint) is committed to `models/current/` and logged to MLflow. | `cm/train.py` |
 | **Scorecard** | Data, model and release metrics with green/red thresholds and an investment recommendation, computed at every training and monitoring run. | `cm/scorecard.py` |
@@ -167,7 +167,7 @@ to wake. The first Claude call after a quiet period may time out — simply retr
 cd "ML projects/creator-momentum"
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-train.txt
-python -m pytest -q                              # 30 tests, fake YouTube API, no key needed
+python -m pytest -q                              # 36 tests, fake YouTube API, no key needed
 python -m cm.train --source synthetic            # rebuild the bootstrap model
 CM_HISTORY_BACKEND=memory uvicorn app.server:app --port 8000   # http://localhost:8000/docs, MCP at /mcp
 YOUTUBE_API_KEY=... python -m cm.collect --data-dir data --no-sync   # one local collector run
