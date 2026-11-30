@@ -12,7 +12,7 @@ Targets are **provisional** until about two weeks of real data set a baseline. R
 | Metric | Definition | Green | Red (invest) |
 |---|---|---|---|
 | `label_yield` | Tracked videos older than 200 h that have a usable day-7 label | ≥ 70% | < 50% |
-| `early_coverage` | Labelled videos first observed within 6 h of upload | ≥ 30% | < 15% |
+| `early_coverage` | Tracked videos first observed within 6 h of upload. It's a leading indicator, available before labels exist. | ≥ 30% | < 15% |
 | `median_label_gap_hours` | Median distance between the nearest snapshot and 168 h | ≤ 12 h | > 24 h |
 | `data_drop_rate` | Video series rejected by validation (view-count reversals, frozen counters) | ≤ 5% | > 20% |
 | `channel_baseline_coverage` | Labelled videos whose channel has ≥ 3 earlier labelled uploads of the same format | ≥ 60% | < 30% |
@@ -52,6 +52,7 @@ Both are visible in the GitHub Actions history.
 2. **Data healthy, a model metric red** → invest in features or the model. The backlog is in MODEL_CARD → "Next improvements".
 3. **Everything green for 4 consecutive weekly runs** → maintenance mode: react to alerts only.
 4. **Mixed amber** → keep monitoring and don't start new work.
+5. **Metrics not yet measurable** (e.g. before the first labels exist) are listed explicitly and never counted as green.
 
 The weekly monitoring run fails (and GitHub emails you) when any metric is red, accuracy degrades more
 than 25% against training, or more than 30% of inputs drift.

@@ -61,6 +61,7 @@ def run(videos: pd.DataFrame, snapshots: pd.DataFrame, model: MomentumModel, rep
     outcomes = attach_channel_recent(video_outcomes(videos, snapshots))
     foundation = scorecard.foundation_metrics(videos, snapshots, outcomes, validation)
     result["validation"] = validation
+    result["foundation"] = foundation
     frame = build_training_frame(videos, snapshots, max_rows_per_video=4, outcomes=outcomes)
     model_part: dict = {}
     if frame.empty:
@@ -104,7 +105,11 @@ def main(argv: list[str] | None = None) -> int:
     result = run(videos, snapshots, model, args.report_dir)
     args.report_dir.mkdir(parents=True, exist_ok=True)
     (args.report_dir / "scorecard.json").write_text(json.dumps(result, indent=2, default=str))
-    print(json.dumps({k: v for k, v in result.items() if k != "scorecard"}, indent=2, default=str))
+    printable = {k: v for k, v in result.items() if k != "scorecard"}
+    printable["scorecard"] = {k: [v["value"], v["status"]] for k, v in result["scorecard"].items()}
+    printable["foundation_extra"] = {k: v for k, v in result.get("foundation", {}).items()
+                                     if k not in result["scorecard"]}
+    print(json.dumps(printable, indent=2, default=str))
     step = os.environ.get("GITHUB_STEP_SUMMARY")
     if step:
         with open(step, "a") as fh:

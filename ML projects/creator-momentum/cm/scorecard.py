@@ -21,7 +21,7 @@ import pandas as pd
 #   direction "max" = lower is better  (green if <= green, red if > red)
 TARGETS: dict[str, tuple[str, float, float, str, str]] = {
     "label_yield": ("min", 0.70, 0.50, "data", "Tracked videos older than 8 days that got a usable day-7 label"),
-    "early_coverage": ("min", 0.30, 0.15, "data", "Labelled videos first observed within 6h of upload"),
+    "early_coverage": ("min", 0.30, 0.15, "data", "Tracked videos first observed within 6h of upload"),
     "median_label_gap_hours": ("max", 12.0, 24.0, "data", "Median hours between nearest snapshot and day 7"),
     "data_drop_rate": ("max", 0.05, 0.20, "data", "Video series rejected by quality checks"),
     "channel_baseline_coverage": ("min", 0.60, 0.30, "data", "Videos with a channel recent-median baseline"),
@@ -60,7 +60,8 @@ def foundation_metrics(videos: pd.DataFrame, snapshots: pd.DataFrame, outcomes: 
     has_recent = outcomes["channel_recent_median"].notna() if "channel_recent_median" in outcomes else None
     return {
         "label_yield": _r(eligible["final_log_views"].notna().mean()) if len(eligible) else None,
-        "early_coverage": _r((labelled["first_obs_age_hours"] <= 6).mean()) if len(labelled) else None,
+        # Leading indicator: measured on every tracked video, so it is available before labels exist.
+        "early_coverage": _r((outcomes["first_obs_age_hours"] <= 6).mean()),
         "median_label_gap_hours": _r(labelled["label_gap_hours"].median(), 1) if len(labelled) else None,
         "data_drop_rate": validation.get("drop_rate"),
         "channel_baseline_coverage": _r(has_recent[labelled.index].mean()) if has_recent is not None and len(labelled) else None,
@@ -98,13 +99,20 @@ def card(metrics: dict) -> dict:
 
 def recommendation(scored: dict) -> str:
     """Where to invest next, from the scorecard (the decision rule in docs/SUCCESS_METRICS.md)."""
+    measured = {k: v for k, v in scored.items() if v["status"] != "n/a"}
+    if not measured:
+        return "Not enough data to judge yet: no metric could be computed."
+    missing = [k for k, v in scored.items() if v["status"] == "n/a"]
+    suffix = f" (not yet measurable: {', '.join(missing)})" if missing else ""
     data_red = [k for k, v in scored.items() if v["layer"] == "data" and v["status"] == "red"]
     model_red = [k for k, v in scored.items() if v["layer"] == "model" and v["status"] == "red"]
     if data_red:
-        return "Invest in data: " + ", ".join(data_red) + " below threshold."
+        return "Invest in data: " + ", ".join(data_red) + " below threshold." + suffix
     if model_red:
-        return "Data foundation healthy; invest in features/model: " + ", ".join(model_red) + "."
-    if all(v["status"] in ("green", "n/a") for v in scored.values()):
+        return "Data foundation healthy; invest in features/model: " + ", ".join(model_red) + "." + suffix
+    if missing:
+        return "No red metrics so far; too early for a full verdict" + suffix + "."
+    if all(v["status"] == "green" for v in measured.values()):
         return "All green: maintenance mode, react to alerts only."
     return "Mixed amber: keep monitoring; no new investment yet."
 
