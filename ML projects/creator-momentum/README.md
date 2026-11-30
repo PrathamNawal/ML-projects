@@ -10,6 +10,7 @@ early, directly from Claude.
 | **REST endpoint** | `https://creator-momentum.onrender.com` (interactive docs at `/docs`) |
 | **Model** | Quantile gradient boosting on log view growth — see the [Model Card](docs/MODEL_CARD.md) |
 | **Design decisions** | [docs/DECISIONS.md](docs/DECISIONS.md) |
+| **Success metrics** | [docs/SUCCESS_METRICS.md](docs/SUCCESS_METRICS.md): foundation scorecard and when to invest |
 | **Status** | Deployed. Running a **bootstrap model trained on simulated data** until the YouTube API key is added and ~8 days of real data are collected (see [Go-live checklist](#go-live-checklist)). |
 
 ---
@@ -57,10 +58,12 @@ flowchart LR
 
 | Stage | What happens | Code |
 |---|---|---|
-| **Collect** | Every 4h: read India's trending charts to discover channels, track *all* new uploads of those channels (hits and flops), snapshot views/likes/comments until each video is ~8 days old. | `cm/collect.py` |
+| **Collect** | Every 4h: read India's trending charts to discover channels, then track *all* new uploads of those channels (hits and flops) and snapshot views, likes and comments until each video is about 8 days old. Recently active channels are checked every 4h, others every 12h and dormant channels every 24h. Channels stay tracked by activity, not just while trending. Each video records when and how it was found. | `cm/collect.py` |
 | **Store** | Snapshots are parquet assets on the `creator-momentum-data` GitHub Release. Anything older than 30 days is deleted (YouTube API policy). | `cm/storage.py` |
-| **Train** | Daily: label = views at 168h (interpolated). Each early observation (1–96h) becomes a row. Time-based split (train on older videos, test on newer). Three quantile models (10/50/90%). | `cm/dataset.py`, `cm/train.py` |
-| **Gate & register** | Promote only if the median model cuts the baseline's error by ≥5%; never replace a real-data model with a synthetic one. Promoted bundle is committed to `models/current/`, logged to MLflow. | `cm/train.py` |
+| **Train** | Daily. The label is views at 168h (interpolated), and each early observation (1–96h) becomes a row, with each video weighted 1 in total. Videos are split by time into fit 70%, calibrate 15% and test 15%. Three quantile models (10/50/90%) with early stopping on later videos and a conformal 80% interval. Evaluation uses a bootstrap CI, 3 rolling backtest folds, per-segment results and breakout precision. | `cm/dataset.py`, `cm/train.py` |
+| **Validate** | Drop corrupted series (view-count reversals, frozen counters) and report the drop rate. | `cm/dataset.py` |
+| **Gate & register** | Release gate: beat the baseline by ≥5%, calibrated 80% range, data quality, and no regression against the deployed model overall or in any segment. Never replace a real-data model with a synthetic one. The promoted bundle (models, conformal offsets, channel baseline table, data fingerprint) is committed to `models/current/` and logged to MLflow. | `cm/train.py` |
+| **Scorecard** | Data, model and release metrics with green/red thresholds and an investment recommendation, computed at every training and monitoring run. | `cm/scorecard.py` |
 | **Serve** | Render auto-deploys on commit. One FastAPI app serves REST and the MCP server; live video stats are fetched from YouTube per request (10-min cache). | `app/server.py`, `cm/model.py` |
 | **History** | Every forecast is saved to Supabase. When history is opened (or a video is forecast), predictions whose video passed day 7 get their real outcome from YouTube; late readings are converted to a day-7 estimate. | `cm/history.py`, `db/001_prediction_history.sql` |
 | **Monitor** | Weekly: re-score videos that just reached day 7 and compare with reality; Evidently drift report on model inputs vs the training reference. The run fails (GitHub emails you) on degradation or drift. | `cm/monitor.py` |
@@ -164,7 +167,7 @@ to wake. The first Claude call after a quiet period may time out — simply retr
 cd "ML projects/creator-momentum"
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-train.txt
-python -m pytest -q                              # 22 tests, fake YouTube API, no key needed
+python -m pytest -q                              # 30 tests, fake YouTube API, no key needed
 python -m cm.train --source synthetic            # rebuild the bootstrap model
 CM_HISTORY_BACKEND=memory uvicorn app.server:app --port 8000   # http://localhost:8000/docs, MCP at /mcp
 YOUTUBE_API_KEY=... python -m cm.collect --data-dir data --no-sync   # one local collector run

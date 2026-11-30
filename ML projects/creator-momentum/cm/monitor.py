@@ -1,11 +1,14 @@
-"""Post-deployment monitoring.
+"""Weekly post-deployment monitoring and the foundation scorecard.
 
-Two checks, run weekly (and on demand):
- 1. Live accuracy - every video that reached day 7 in the last 7 days is
-    re-scored from its early snapshots and compared with what really happened.
-    Fails if error is >25% worse than the error measured at training time.
- 2. Input drift - Evidently compares this week's model inputs with the
-    reference sample saved at training time. Fails if >30% of features drift.
+Checks (on the rolling 30-day real data):
+ 1. Foundation (data) metrics - label yield, early coverage, label gap, drop rate, baseline coverage.
+ 2. Live model metrics - the deployed model re-scored on videos that reached day 7 in the last
+    14 days, with the same evaluation used at training time (accuracy vs baseline, calibration,
+    breakout precision, worst slice). Alert if error is >25% worse than at training.
+ 3. Input drift - Evidently compares this week's model inputs with the training reference.
+
+Writes reports/scorecard.json, reports/drift_report.html and a markdown job summary.
+Exit code 1 (GitHub emails the owner) on degradation, drift, or any RED scorecard metric.
 
 Usage: python -m cm.monitor --data-dir data --report-dir reports
 """
@@ -19,32 +22,16 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
-from . import config, storage
-from .dataset import build_training_frame
+from . import config, scorecard, storage
+from .dataset import attach_channel_recent, build_training_frame, validate, video_outcomes
 from .features import FEATURES
 from .model import MomentumModel
+from .train import evaluate
 
 DRIFT_SHARE_LIMIT = 0.3
 ACCURACY_DEGRADATION_LIMIT = 1.25
-
-
-def live_accuracy(model: MomentumModel, frame: pd.DataFrame) -> dict:
-    X = frame[FEATURES].to_numpy(dtype=float)
-    y = frame["target"].to_numpy(dtype=float)
-    preds = model.predict_growth(X)
-    mae = float(np.mean(np.abs(preds[:, 1] - y)))
-    trained = model.metadata.get("metrics", {}).get("mae_log_growth_model")
-    return {
-        "videos": int(frame["video_id"].nunique()),
-        "rows": int(len(frame)),
-        "mae_log_growth_live": round(mae, 4),
-        "mae_log_growth_at_training": trained,
-        "coverage_80pct_interval_live": round(float(np.mean((y >= preds[:, 0]) & (y <= preds[:, 2]))), 4),
-        "degraded": bool(trained and mae > ACCURACY_DEGRADATION_LIMIT * trained),
-    }
 
 
 def drift_report(reference: pd.DataFrame, current: pd.DataFrame, html_path: Path) -> dict:
@@ -55,18 +42,52 @@ def drift_report(reference: pd.DataFrame, current: pd.DataFrame, html_path: Path
     snapshot = Report([DataDriftPreset()]).run(current[cols], reference[cols])
     html_path.parent.mkdir(parents=True, exist_ok=True)
     snapshot.save_html(str(html_path))
-    share = None
-    drifted = []
+    share, drifted = None, {}
     for metric in snapshot.dict().get("metrics", []):
-        name = str(metric.get("metric_name", ""))
-        value = metric.get("value")
+        name, value = str(metric.get("metric_name", "")), metric.get("value")
         if name.startswith("DriftedColumnsCount") and isinstance(value, dict):
             share = float(value.get("share", 0.0))
         elif name.startswith("ValueDrift(") and isinstance(value, (int, float)):
-            col = name.split("column=")[1].split(",")[0]
-            drifted.append((col, round(float(value), 4)))
-    return {"features_checked": len(cols), "drift_share": share, "per_feature_score": dict(drifted),
+            drifted[name.split("column=")[1].split(",")[0]] = round(float(value), 4)
+    return {"features_checked": len(cols), "drift_share": share, "per_feature_score": drifted,
             "drifted": bool(share is not None and share > DRIFT_SHARE_LIMIT), "report": str(html_path)}
+
+
+def run(videos: pd.DataFrame, snapshots: pd.DataFrame, model: MomentumModel, report_dir: Path,
+        now: datetime | None = None) -> dict:
+    now = now or datetime.now(timezone.utc)
+    result: dict = {"model_version": model.metadata.get("version"), "data_source": model.metadata.get("data_source")}
+    videos, snapshots, validation = validate(videos, snapshots)
+    outcomes = attach_channel_recent(video_outcomes(videos, snapshots))
+    foundation = scorecard.foundation_metrics(videos, snapshots, outcomes, validation)
+    result["validation"] = validation
+    frame = build_training_frame(videos, snapshots, max_rows_per_video=4, outcomes=outcomes)
+    model_part: dict = {}
+    if frame.empty:
+        result["status"] = "no labelled real data yet (collector needs ~8 days after the API key is added)"
+    else:
+        published = pd.to_datetime(frame["published_at"], utc=True)
+        recent = frame[published >= now - timedelta(days=14)]
+        baseline = model.bundle.get("baseline")
+        if len(recent) and baseline and recent["video_id"].nunique() >= 20:
+            live = evaluate(model, baseline, recent, n_boot=100)
+            trained = model.metadata.get("metrics", {}).get("mae_log_growth_model")
+            live["degraded"] = bool(trained and live["mae_log_growth_model"] > ACCURACY_DEGRADATION_LIMIT * trained)
+            live["mae_log_growth_at_training"] = trained
+            result["live"] = {k: v for k, v in live.items() if k != "slices"}
+            model_part = scorecard.model_metrics(live)
+        ref = pd.read_parquet(config.MODEL_DIR / "reference.parquet")
+        current = frame[published >= now - timedelta(days=7)]
+        if len(current) >= 200:
+            result["drift"] = drift_report(ref, current, report_dir / "drift_report.html")
+        result["status"] = "ok"
+    scored = scorecard.card({**foundation, **model_part})
+    result["scorecard"] = scored
+    result["recommendation"] = scorecard.recommendation(scored)
+    red = [k for k, v in scored.items() if v["status"] == "red"]
+    result["alerts"] = (["accuracy_degraded"] if result.get("live", {}).get("degraded") else []) + \
+                       (["input_drift"] if result.get("drift", {}).get("drifted") else []) + [f"red:{k}" for k in red]
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -77,35 +98,20 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     model = MomentumModel.load()
-    result: dict = {"model_version": model.metadata.get("version"), "data_source": model.metadata.get("data_source")}
     if not args.no_sync:
         storage.download_all(args.data_dir)
     videos, _, snapshots = storage.load_tables(args.data_dir)
-    now = datetime.now(timezone.utc)
-    frame = build_training_frame(videos, snapshots, max_rows_per_video=4)
-
-    if frame.empty:
-        result["status"] = "skipped: no labelled real data yet (collector needs ~8 days after the API key is added)"
-    else:
-        published = pd.to_datetime(frame["published_at"], utc=True)
-        recent = frame[published >= now - timedelta(days=14)]
-        if not recent.empty:
-            result["accuracy"] = live_accuracy(model, recent)
-        ref = pd.read_parquet(config.MODEL_DIR / "reference.parquet")
-        current = frame[published >= now - timedelta(days=7)]
-        if len(current) >= 200:
-            result["drift"] = drift_report(ref, current, args.report_dir / "drift_report.html")
-        result["status"] = "ok"
-    failed = bool(result.get("accuracy", {}).get("degraded") or result.get("drift", {}).get("drifted"))
-    result["alert"] = failed
-    print(json.dumps(result, indent=2))
+    result = run(videos, snapshots, model, args.report_dir)
     args.report_dir.mkdir(parents=True, exist_ok=True)
-    (args.report_dir / "monitoring.json").write_text(json.dumps(result, indent=2))
+    (args.report_dir / "scorecard.json").write_text(json.dumps(result, indent=2, default=str))
+    print(json.dumps({k: v for k, v in result.items() if k != "scorecard"}, indent=2, default=str))
     step = os.environ.get("GITHUB_STEP_SUMMARY")
     if step:
         with open(step, "a") as fh:
-            fh.write(f"## Monitoring {now:%Y-%m-%d}\n\n```json\n{json.dumps(result, indent=2)}\n```\n")
-    return 1 if failed else 0
+            fh.write(f"## Monitoring {datetime.now(timezone.utc):%Y-%m-%d}\n\n")
+            fh.write(scorecard.markdown(result["scorecard"], "Foundation scorecard (live)") + "\n")
+            fh.write(f"Alerts: {', '.join(result['alerts']) or 'none'}\n")
+    return 1 if result["alerts"] else 0
 
 
 if __name__ == "__main__":

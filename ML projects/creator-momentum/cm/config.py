@@ -43,6 +43,8 @@ CATEGORY_NAMES = {
 # Collector budget (YouTube Data API free quota is 10,000 units/day).
 MAX_CHANNELS = int(os.environ.get("CM_MAX_CHANNELS", "1500"))
 CHANNEL_CHECK_INTERVAL_HOURS = float(os.environ.get("CM_CHANNEL_CHECK_HOURS", "12"))
+ACTIVE_CHANNEL_CHECK_HOURS = float(os.environ.get("CM_ACTIVE_CHANNEL_CHECK_HOURS", "4"))  # uploaded <= 3 days ago
+DORMANT_CHANNEL_CHECK_HOURS = float(os.environ.get("CM_DORMANT_CHANNEL_CHECK_HOURS", "24"))  # no upload in 14 days
 RUN_QUOTA_BUDGET = int(os.environ.get("CM_RUN_QUOTA_BUDGET", "1500"))
 
 # Training gates.

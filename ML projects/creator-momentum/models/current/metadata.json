@@ -1,51 +1,300 @@
 {
-  "version": "20261128-020314",
+  "version": "20261130-042031",
   "data_source": "synthetic",
-  "trained_at": "2026-11-28T02:03:14+00:00",
-  "n_videos": 12000,
-  "n_rows": 96000,
+  "trained_at": "2026-11-30T04:20:47+00:00",
+  "n_videos": 11861,
+  "n_rows": 94888,
   "train_window": [
-    "2026-10-01 00:04:33.550450+00:00",
-    "2026-10-30 23:57:22.260882+00:00"
+    "2026-10-01 00:03:50.455584+00:00",
+    "2026-10-30 23:53:15.463229+00:00"
   ],
   "metrics": {
-    "mae_log_growth_model": 0.1282,
-    "mae_log_growth_baseline": 0.1581,
-    "improvement_vs_baseline": 0.189,
-    "median_ape_day7_views": 0.0742,
-    "coverage_80pct_interval": 0.717,
-    "spearman_day7_views": 0.996,
-    "test_rows": 19200,
-    "test_videos": 2400,
-    "by_age": {
-      "1-3h": {
-        "rows": 415,
-        "median_ape_day7_views": 0.351
+    "mae_log_growth_model": 0.1344,
+    "mae_log_growth_baseline": 0.1616,
+    "improvement_vs_baseline": 0.1686,
+    "improvement_ci90": [
+      0.1534,
+      0.1824
+    ],
+    "median_ape_day7_views": 0.1093,
+    "coverage_80pct_interval": 0.794,
+    "spearman_day7_views": 0.9955,
+    "worst_slice_error_ratio": 1.063,
+    "test_rows": 14240,
+    "test_videos": 1780,
+    "slices": {
+      "format=short": {
+        "videos": 757,
+        "mae_model": 0.1169,
+        "mae_baseline": 0.1448
       },
-      "3-6h": {
-        "rows": 616,
-        "median_ape_day7_views": 0.274
+      "format=long": {
+        "videos": 1023,
+        "mae_model": 0.1473,
+        "mae_baseline": 0.1741
       },
-      "6-12h": {
-        "rows": 1208,
-        "median_ape_day7_views": 0.228
+      "age=6-12h": {
+        "videos": 760,
+        "mae_model": 0.2851,
+        "mae_baseline": 0.3226
       },
-      "12-24h": {
-        "rows": 2362,
-        "median_ape_day7_views": 0.167
+      "age=12-24h": {
+        "videos": 1314,
+        "mae_model": 0.2219,
+        "mae_baseline": 0.2637
       },
-      "24-48h": {
-        "rows": 4916,
-        "median_ape_day7_views": 0.103
+      "age=24-48h": {
+        "videos": 1670,
+        "mae_model": 0.1396,
+        "mae_baseline": 0.1712
       },
-      "48-96h": {
-        "rows": 9683,
-        "median_ape_day7_views": 0.043
+      "age=48-96h": {
+        "videos": 1779,
+        "mae_model": 0.0637,
+        "mae_baseline": 0.0789
+      },
+      "age=1-3h": {
+        "videos": 305,
+        "mae_model": 0.4504,
+        "mae_baseline": 0.5461
+      },
+      "age=3-6h": {
+        "videos": 477,
+        "mae_model": 0.3565,
+        "mae_baseline": 0.4155
+      },
+      "channel_size=>1M": {
+        "videos": 123,
+        "mae_model": 0.1198,
+        "mae_baseline": 0.1561
+      },
+      "channel_size=100k-1M": {
+        "videos": 475,
+        "mae_model": 0.1314,
+        "mae_baseline": 0.1586
+      },
+      "channel_size=<100k": {
+        "videos": 1182,
+        "mae_model": 0.1371,
+        "mae_baseline": 0.1634
+      },
+      "category=1": {
+        "videos": 35,
+        "mae_model": 0.1179,
+        "mae_baseline": 0.1445
+      },
+      "category=25": {
+        "videos": 143,
+        "mae_model": 0.1361,
+        "mae_baseline": 0.1688
+      },
+      "category=27": {
+        "videos": 176,
+        "mae_model": 0.1368,
+        "mae_baseline": 0.1631
+      },
+      "category=23": {
+        "videos": 123,
+        "mae_model": 0.153,
+        "mae_baseline": 0.177
+      },
+      "category=20": {
+        "videos": 119,
+        "mae_model": 0.1079,
+        "mae_baseline": 0.1412
+      },
+      "category=24": {
+        "videos": 371,
+        "mae_model": 0.1445,
+        "mae_baseline": 0.1669
+      },
+      "category=17": {
+        "videos": 98,
+        "mae_model": 0.1287,
+        "mae_baseline": 0.1641
+      },
+      "category=22": {
+        "videos": 252,
+        "mae_model": 0.1249,
+        "mae_baseline": 0.1552
+      },
+      "category=26": {
+        "videos": 96,
+        "mae_model": 0.1624,
+        "mae_baseline": 0.2002
+      },
+      "category=10": {
+        "videos": 217,
+        "mae_model": 0.1297,
+        "mae_baseline": 0.1487
+      },
+      "category=28": {
+        "videos": 116,
+        "mae_model": 0.1204,
+        "mae_baseline": 0.1462
+      },
+      "category=2": {
+        "videos": 34,
+        "mae_model": 0.1306,
+        "mae_baseline": 0.1657
+      },
+      "baseline=recent_median": {
+        "videos": 1477,
+        "mae_model": 0.1336,
+        "mae_baseline": 0.1596
+      },
+      "baseline=lifetime": {
+        "videos": 303,
+        "mae_model": 0.1383,
+        "mae_baseline": 0.1713
       }
+    },
+    "product": {
+      "videos": 1780,
+      "top_decile_precision": 0.8427,
+      "breakout_precision": 0.9121,
+      "breakout_recall": 0.8805,
+      "breakout_rank_spearman": 0.9722
+    },
+    "backtest": {
+      "folds": [
+        {
+          "train_videos": 6523,
+          "test_videos": 1779,
+          "improvement_vs_baseline": 0.1804
+        },
+        {
+          "train_videos": 8302,
+          "test_videos": 1779,
+          "improvement_vs_baseline": 0.1782
+        },
+        {
+          "train_videos": 10081,
+          "test_videos": 1780,
+          "improvement_vs_baseline": 0.1689
+        }
+      ],
+      "mean_improvement": 0.1758,
+      "min_improvement": 0.1689
     }
   },
+  "champion_metrics": null,
+  "gate": [
+    {
+      "name": "beats_baseline",
+      "passed": true,
+      "detail": "16.9% (needs 5%)"
+    },
+    {
+      "name": "calibrated_interval",
+      "passed": true,
+      "detail": "coverage 79.4% (band 72%-88%)"
+    },
+    {
+      "name": "data_quality",
+      "passed": true,
+      "detail": "drop rate 1.2% (max 20%)"
+    },
+    {
+      "name": "no_regression_vs_champion",
+      "passed": true,
+      "detail": "no real-data champion to compare against"
+    }
+  ],
+  "validation": {
+    "videos_in": 12000,
+    "snapshots_in": 600000,
+    "dropped_videos": {
+      "no_metadata_or_empty": 0,
+      "view_count_reversal": 139,
+      "frozen_counter": 0
+    },
+    "videos_out": 11861,
+    "snapshots_out": 593050,
+    "drop_rate": 0.0116
+  },
+  "scorecard": {
+    "label_yield": {
+      "value": 1.0,
+      "status": "green",
+      "layer": "data",
+      "target": ">= 0.7",
+      "description": "Tracked videos older than 8 days that got a usable day-7 label"
+    },
+    "early_coverage": {
+      "value": 1.0,
+      "status": "green",
+      "layer": "data",
+      "target": ">= 0.3",
+      "description": "Labelled videos first observed within 6h of upload"
+    },
+    "median_label_gap_hours": {
+      "value": 1.1,
+      "status": "green",
+      "layer": "data",
+      "target": "<= 12",
+      "description": "Median hours between nearest snapshot and day 7"
+    },
+    "data_drop_rate": {
+      "value": 0.0116,
+      "status": "green",
+      "layer": "data",
+      "target": "<= 0.05",
+      "description": "Video series rejected by quality checks"
+    },
+    "channel_baseline_coverage": {
+      "value": 0.4677,
+      "status": "amber",
+      "layer": "data",
+      "target": ">= 0.6",
+      "description": "Videos with a channel recent-median baseline"
+    },
+    "improvement_vs_baseline": {
+      "value": 0.1686,
+      "status": "green",
+      "layer": "model",
+      "target": ">= 0.15",
+      "description": "Error reduction vs age x format baseline"
+    },
+    "interval_coverage": {
+      "value": 0.794,
+      "status": "green",
+      "layer": "model",
+      "target": "75-85%",
+      "description": "Outcomes inside the 80% range (target 75-85%)"
+    },
+    "breakout_top_decile_precision": {
+      "value": 0.8427,
+      "status": "green",
+      "layer": "model",
+      "target": ">= 0.4",
+      "description": "Overlap of predicted vs actual top-10% breakouts"
+    },
+    "worst_slice_error_ratio": {
+      "value": 1.063,
+      "status": "green",
+      "layer": "model",
+      "target": "<= 1.15",
+      "description": "Worst segment (model/baseline error) vs overall"
+    }
+  },
+  "recommendation": "Mixed amber: keep monitoring; no new investment yet.",
+  "calibration": {
+    "all": 0.006172580819302609,
+    "1": 0.009726103395376384,
+    "2": 0.04741552495319601,
+    "3": 0.026576825233615597,
+    "4": 0.019291246727277334,
+    "5": 0.008500900977482004,
+    "6": 0.004462274443138158
+  },
+  "trees": {
+    "0.1": 100,
+    "0.5": 125,
+    "0.9": 125
+  },
   "horizon_hours": 168.0,
-  "model_type": "HistGradientBoostingRegressor quantile (q10/q50/q90) on log view growth",
+  "model_type": "HistGradientBoosting quantile (q10/q50/q90) on log view growth, conformalised 80% interval",
   "features": [
     "age_hours",
     "log_views",
@@ -67,9 +316,30 @@
     "title_devanagari_frac",
     "title_has_question",
     "title_has_exclaim",
-    "title_hashtags"
+    "title_hashtags",
+    "log_channel_recent_median",
+    "views_vs_channel_recent"
   ],
   "sklearn_version": "1.9.1",
+  "manifest": {
+    "code_sha": "0a52027fe908bb8a9387fcab8ae05f034ad30981",
+    "data_fingerprint": null,
+    "data_files": 0,
+    "files": {},
+    "config": {
+      "split": [
+        0.7,
+        0.15,
+        0.15
+      ],
+      "interval_level": 0.8,
+      "horizon_hours": 168.0,
+      "label_window_hours": [
+        156.0,
+        200.0
+      ]
+    }
+  },
   "warning": "Bootstrap model trained on SIMULATED data. Forecasts demonstrate the pipeline but are not grounded in real YouTube behaviour yet.",
-  "mlflow_run_id": "62903fa31d86400484c745cdb42da4ef"
+  "mlflow_run_id": "ce4938841a884562b13a87e3ecd96252"
 }

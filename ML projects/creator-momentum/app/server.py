@@ -325,7 +325,9 @@ mcp = MCPServer(
     version=__version__,
     instructions=(
         "Forecasts how many views a YouTube video will have 7 days after publishing, focused on India. "
-        "breakout_score = forecast day-7 views / the channel's lifetime average views per video "
+        "breakout_score = forecast day-7 views / the channel's usual views: the median day-7 views of its "
+        "recent uploads of the same format when known (channel_baseline=recent_median), otherwise its "
+        "lifetime average views per video (channel_baseline=lifetime_average). "
         "(>=3 breakout, >=1.5 above usual, 0.67-1.5 typical, <0.67 below usual). range_80pct is an 80% "
         "prediction interval. Always mention the model's data_source and any warning to the user. "
         "Forecasts are most reliable for videos 6-72 hours old. Every forecast is saved; use "

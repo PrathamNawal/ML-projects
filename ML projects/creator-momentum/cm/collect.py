@@ -27,6 +27,19 @@ import pandas as pd
 
 from . import config, storage
 from .dataset import SNAPSHOT_COLUMNS, VIDEO_COLUMNS
+
+VIDEO_OUT_COLUMNS = VIDEO_COLUMNS + ["first_seen_at", "first_seen_age_hours", "discovered_via"]
+SNAPSHOT_OUT_COLUMNS = SNAPSHOT_COLUMNS + ["channel_stats_at"]
+
+
+def check_interval_hours(last_upload: pd.Timestamp | None, now: datetime) -> float:
+    """Active channels are checked more often so new uploads are seen while they are young."""
+    if last_upload is None or pd.isna(last_upload):
+        return config.CHANNEL_CHECK_INTERVAL_HOURS
+    days = (now - last_upload).total_seconds() / 86400
+    if days <= 3:
+        return config.ACTIVE_CHANNEL_CHECK_HOURS
+    return config.CHANNEL_CHECK_INTERVAL_HOURS if days <= 14 else config.DORMANT_CHANNEL_CHECK_HOURS
 from .features import parse_time
 from .youtube import YouTubeClient, YouTubeError, channel_record, video_record, video_stats
 
@@ -50,8 +63,13 @@ def run(client: YouTubeClient, videos: pd.DataFrame, channels: pd.DataFrame, now
 
     chan = channels.set_index("channel_id") if not channels.empty else pd.DataFrame(
         columns=storage.CHANNEL_COLUMNS[1:]).rename_axis("channel_id")
-    vids = videos.set_index("video_id") if not videos.empty else pd.DataFrame(
-        columns=VIDEO_COLUMNS[1:]).rename_axis("video_id")
+    vids = (videos.set_index("video_id") if not videos.empty else pd.DataFrame(
+        columns=VIDEO_COLUMNS[1:]).rename_axis("video_id")).reindex(columns=VIDEO_OUT_COLUMNS[1:])
+    chan = chan.reindex(columns=storage.CHANNEL_COLUMNS[1:])
+    text_cols = ["channel_id", "published_at", "title", "first_seen_at", "discovered_via"]
+    vids = vids.astype({c: "object" for c in text_cols})
+    chan = chan.astype({c: "object" for c in ["stats_updated_at", "last_checked_at", "last_trending_at",
+                                               "added_at", "last_upload_at"]})
 
     # 1. Discovery ------------------------------------------------------------
     for cat in config.CATEGORY_NAMES:
@@ -71,12 +89,25 @@ def run(client: YouTubeClient, videos: pd.DataFrame, channels: pd.DataFrame, now
                 summary["discovered_channels"] += 1
             chan.loc[cid, "last_trending_at"] = _iso(now)
     if len(chan) > config.MAX_CHANNELS:
-        chan = chan.sort_values("last_trending_at", ascending=False).head(config.MAX_CHANNELS)
+        # Keep channels that are active (recent upload) or recently trending; evict the most dormant.
+        # Channels are NOT dropped just because they left the trending chart (that would bias the
+        # sample towards whatever trends today).
+        activity = pd.concat([pd.to_datetime(chan["last_upload_at"], utc=True, errors="coerce"),
+                              pd.to_datetime(chan["last_trending_at"], utc=True, errors="coerce")], axis=1).max(axis=1)
+        chan = chan.loc[activity.sort_values(ascending=False, na_position="last").index[: config.MAX_CHANNELS]]
 
     # 2. Uploads of due channels -----------------------------------------------
     last = pd.to_datetime(chan["last_checked_at"], utc=True, errors="coerce")
-    due_cutoff = now - timedelta(hours=config.CHANNEL_CHECK_INTERVAL_HOURS)
-    due = last[(last.isna()) | (last < due_cutoff)].sort_values(na_position="first").index.tolist()
+    last_upload = pd.to_datetime(chan["last_upload_at"], utc=True, errors="coerce")
+    overdue = {}
+    for cid in chan.index:
+        interval = timedelta(hours=check_interval_hours(last_upload.get(cid), now))
+        checked = last.get(cid)
+        if pd.isna(checked):
+            overdue[cid] = float("inf")  # never checked: highest priority
+        elif now - checked >= interval:
+            overdue[cid] = (now - checked) / interval
+    due = sorted(overdue, key=overdue.get, reverse=True)
     new_ids: list[str] = []
     for cid in due:
         if not spend_ok(50):  # keep headroom for snapshots
@@ -87,6 +118,9 @@ def run(client: YouTubeClient, videos: pd.DataFrame, channels: pd.DataFrame, now
             summary["errors"].append(str(exc)[:160])
             uploads = []
         chan.loc[cid, "last_checked_at"] = _iso(now)
+        published_times = [parse_time(p) for _, p in uploads if p]
+        if published_times:
+            chan.loc[cid, "last_upload_at"] = _iso(max(published_times))
         for vid, published in uploads:
             if vid in vids.index or not published:
                 continue
@@ -113,7 +147,9 @@ def run(client: YouTubeClient, videos: pd.DataFrame, channels: pd.DataFrame, now
         if rec["video_id"] not in vids.index:
             if rec["live"] != "none":
                 continue  # skip live/upcoming streams
-            vids.loc[rec["video_id"], [c for c in VIDEO_COLUMNS[1:]]] = [rec[c] for c in VIDEO_COLUMNS[1:]]
+            age = (now - parse_time(rec["published_at"])).total_seconds() / 3600
+            vids.loc[rec["video_id"], VIDEO_OUT_COLUMNS[1:]] = (
+                [rec[c] for c in VIDEO_COLUMNS[1:]] + [_iso(now), round(age, 2), "channel_uploads"])
             summary["new_videos"] += 1
 
     stale_cut = now - timedelta(hours=24)
@@ -146,8 +182,11 @@ def run(client: YouTubeClient, videos: pd.DataFrame, channels: pd.DataFrame, now
             "channel_subs": float(c["subs"]) if c is not None and pd.notna(c["subs"]) else float("nan"),
             "channel_views": float(c["views"]) if c is not None and pd.notna(c["views"]) else float("nan"),
             "channel_videos": float(c["videos"]) if c is not None and pd.notna(c["videos"]) else float("nan"),
+            "channel_stats_at": c["stats_updated_at"] if c is not None else None,
         })
-    snapshots = pd.DataFrame(rows, columns=SNAPSHOT_COLUMNS)
+    snapshots = pd.DataFrame(rows, columns=SNAPSHOT_OUT_COLUMNS)
+    new_ages = vids.loc[vids["first_seen_at"] == _iso(now), "first_seen_age_hours"].astype(float)
+    summary["new_videos_median_first_seen_age_hours"] = round(float(new_ages.median()), 1) if len(new_ages) else None
     summary["snapshots"] = len(snapshots)
 
     # 4. Retention ------------------------------------------------------------------
@@ -157,7 +196,7 @@ def run(client: YouTubeClient, videos: pd.DataFrame, channels: pd.DataFrame, now
     summary["units_used"] = client.units_used
     summary["tracked_channels"] = len(chan)
     summary["tracked_videos"] = len(vids)
-    videos_out = vids.reset_index().rename(columns={"index": "video_id"})[VIDEO_COLUMNS]
+    videos_out = vids.reset_index().rename(columns={"index": "video_id"}).reindex(columns=VIDEO_OUT_COLUMNS)
     channels_out = chan.reset_index().rename(columns={"index": "channel_id"})
     channels_out = channels_out.reindex(columns=storage.CHANNEL_COLUMNS)
     return videos_out, channels_out, snapshots, summary

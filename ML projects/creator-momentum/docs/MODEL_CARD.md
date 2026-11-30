@@ -22,37 +22,57 @@ individual creators' worth, or any automated decision with financial consequence
 ## Features (shared train/serve code in `cm/features.py`)
 Age; current views, views/hour, like and comment rates; channel subscribers, lifetime average views per
 video, video count; current views ÷ channel average; duration and a Shorts flag (≤180 s); category;
-publish hour and weekday in IST; title length, digits, upper-case share, Devanagari share, `?`, `!`, hashtags.
+publish hour and weekday in IST; title length, digits, upper-case share, Devanagari share, `?`, `!`, hashtags;
+the channel's recent median day-7 views (same format, earlier uploads only) and current views ÷ that median.
+
+**Data validation** (before labelling): duplicate snapshots removed; series with a >5% view-count reversal or a
+counter frozen for ≥24 h while young are dropped and counted in `data_drop_rate`.
 
 ## Model
 Three `HistGradientBoostingRegressor` models with quantile loss (q = 0.1, 0.5, 0.9) predicting log view
-growth. Category is a native categorical feature. Outputs are clipped to non-negative growth and sorted so
-q10 ≤ q50 ≤ q90.
+growth. Category is a native categorical feature.
+- **Splits are by video and by time:** fit on the oldest 70% of videos, calibrate on the next 15%,
+  test on the newest 15%. No video appears in two splits.
+- **Early stopping** grows trees in steps of 25 and stops when pinball loss on the calibration videos stops
+  improving. It never uses random rows, which would leak the same video into both sides.
+- **Video weighting:** each video carries total weight 1, however many snapshots it contributed.
+- **Conformalised interval:** split-conformal (CQR) offsets per age bucket, estimated on the calibration videos,
+  widen or narrow the q10–q90 band so that it covers about 80% of outcomes.
+- **Channel baseline:** the median day-7 views of the channel's earlier labelled uploads of the same format,
+  which is time-respecting so there is no leakage. It is a feature and the denominator of `breakout_score`. When a
+  channel has fewer than 3 such uploads, the lifetime views ÷ videos fallback is used and flagged in the response.
 
-**Baseline it must beat:** median log-growth per (age bucket × Shorts flag). Promotion requires the median
-model to cut the baseline's mean absolute error by at least 5% on a **time-based** hold-out (newest 20% of
-videos).
+**Baseline it must beat:** median log-growth per (age bucket × Shorts flag). The full release gate is in
+[SUCCESS_METRICS.md](SUCCESS_METRICS.md).
 
 ## Current metrics — bootstrap model (synthetic data)
-Version `20261128-020314`, 12,000 simulated videos.
+Version `20261130-042031`, 11,861 simulated videos (139 corrupted series dropped by validation).
 
 | Metric | Value |
 |---|---|
-| MAE of log growth — model / baseline | 0.128 / 0.158 (**−18.9%**) |
-| Median absolute % error of day-7 views | 7.4% |
-| Coverage of the 80% interval | 71.7% (slightly too narrow) |
-| Spearman rank correlation (day-7 views) | 0.996 |
-| Median abs % error by age: 1–3 h / 6–12 h / 24–48 h | 35% / 23% / 10% |
+| MAE of log growth — model / baseline | 0.1344 / 0.1616 (**−16.9%**, 90% CI 15.3%–18.2%) |
+| Rolling backtest (3 folds) | mean 17.6%, worst fold 16.9% |
+| Coverage of the 80% interval | 79.4% (71.7% before conformal calibration) |
+| Median absolute % error of day-7 views (per video) | 10.9% |
+| Breakout top-decile precision | 84.3% |
+| Worst-segment error ratio | 1.063 |
 
 These numbers are optimistic because the simulator is cleaner than reality. Expect real-data errors to be
-substantially higher; the live metrics are reported by `model_info` and the weekly monitoring run.
+substantially higher; live metrics come from `model_info` and the weekly scorecard.
 
 ## Monitoring
-Weekly `cm/monitor.py`: live MAE on videos that just reached day 7 (alert if >25% worse than at training)
-and an Evidently data-drift report on inputs vs a 3,000-row training reference (alert if >30% of features drift).
+Weekly `cm/monitor.py` re-scores videos that reached day 7 in the last 14 days with the same evaluation used at
+training. It alerts if error is >25% worse than at training, if >30% of input features drift (Evidently report), or
+if any scorecard metric is red. See [SUCCESS_METRICS.md](SUCCESS_METRICS.md).
+
+## Next improvements (backlog, prioritised by the scorecard)
+- Growth-velocity features from the last two snapshots (needs serve-time history or feature masking).
+- Reliable Shorts detection (today: duration ≤ 180 s) and per-format models if the format slice lags.
+- A second, non-popularity channel discovery route if `channel_size=<100k` keeps lagging.
+- Festival/IPL calendar features; romanised-Hindi language detection; small hyperparameter search.
 
 ## Known limitations
-- Channel "average" is lifetime views ÷ video count, which favours old channels with viral back catalogues.
+- New channels (fewer than 3 labelled uploads) fall back to lifetime views ÷ video count, which favours old channels with viral back catalogues.
 - YouTube does not flag Shorts in the API; duration ≤180 s is used as a proxy.
 - Platform changes (e.g. how Shorts views are counted) shift behaviour; retraining on a rolling window
   and drift monitoring are the mitigation.

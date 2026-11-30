@@ -177,4 +177,5 @@ def observation_from_items(video_item: dict, channel_item: dict | None, now: dat
         channel_subs=chan["subs"],
         channel_views=chan["views"],
         channel_videos=chan["videos"],
+        channel_id=rec["channel_id"] or None,
     )

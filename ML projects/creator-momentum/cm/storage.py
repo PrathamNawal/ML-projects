@@ -21,7 +21,7 @@ from . import config
 from .dataset import SNAPSHOT_COLUMNS, VIDEO_COLUMNS
 
 CHANNEL_COLUMNS = ["channel_id", "subs", "views", "videos", "stats_updated_at", "last_checked_at",
-                   "last_trending_at", "added_at"]
+                   "last_trending_at", "added_at", "last_upload_at"]
 
 
 def _gh(*args: str, check: bool = True) -> subprocess.CompletedProcess:
