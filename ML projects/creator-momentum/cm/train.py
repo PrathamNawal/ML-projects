@@ -83,6 +83,21 @@ def _xyw(df: pd.DataFrame, features: list[str]):
     return df[features].to_numpy(dtype=float), df["target"].to_numpy(dtype=float), df["weight"].to_numpy(dtype=float)
 
 
+def _fittable(X: np.ndarray) -> np.ndarray:
+    """scikit-learn's binning fails on a column with no observed values. Early real data has such columns
+    (e.g. the channel recent-median features before any video reaches day 7). A constant column is
+    never split on, so serving (where the value may be present or NaN) is unaffected."""
+    empty = np.all(np.isnan(X), axis=0)
+    if empty.any():
+        X = X.copy()
+        X[:, empty] = 0.0
+    return X
+
+
+def unavailable_features(df: pd.DataFrame) -> list[str]:
+    return [f for f in MODEL_FEATURES if f in df and df[f].isna().all()]
+
+
 def _pinball(y, p, q, w) -> float:
     d = y - p
     return float(np.average(np.maximum(q * d, (q - 1) * d), weights=w))
@@ -102,6 +117,7 @@ def fit_quantile(q: float, fit_df: pd.DataFrame, stop_df: pd.DataFrame, step: in
                  patience: int = 3) -> tuple[HistGradientBoostingRegressor, int]:
     """Grow trees in steps; stop when pinball loss on the (later-in-time) stop set stops improving."""
     Xf, yf, wf = _xyw(fit_df, MODEL_FEATURES)
+    Xf = _fittable(Xf)
     Xs, ys, ws = _xyw(stop_df, MODEL_FEATURES)
     model = _new_model(q, step, warm_start=True)
     best_loss, best_iter, bad, it = np.inf, step, 0, step
@@ -315,6 +331,7 @@ def backtest(pairs: pd.DataFrame, day7: pd.DataFrame | None, n_trees: int, folds
         if tr["video_id"].nunique() < 50:
             continue
         Xt, yt, wt = _xyw(tr, MODEL_FEATURES)
+        Xt = _fittable(Xt)
         Xe, ye, we = _xyw(te, MODEL_FEATURES)
         m = _new_model(0.5, n_trees, warm_start=False).fit(Xt, yt, sample_weight=wt)
         base = (predict_baseline(fit_baseline(day7[day7["published_at"] < cut]), te) if use_day7
@@ -509,6 +526,7 @@ def train(videos: pd.DataFrame, snapshots: pd.DataFrame, data_source: str, out_d
         "model_type": ("HistGradientBoosting quantile (q10/q50/q90), multi-horizon log view growth from real "
                        "snapshot pairs, conformalised 80% interval"),
         "features": MODEL_FEATURES,
+        "features_unavailable_in_training": unavailable_features(fit_pairs),
         "sklearn_version": sklearn.__version__,
         "manifest": manifest(data_dir),
     }
