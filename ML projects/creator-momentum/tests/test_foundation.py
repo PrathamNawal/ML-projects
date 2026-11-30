@@ -137,3 +137,17 @@ def test_recommendation_does_not_mistake_missing_data_for_green():
     partial = scorecard.card({"early_coverage": 0.5, "label_yield": None, "data_drop_rate": 0.0})
     rec = scorecard.recommendation(partial)
     assert "too early" in rec and "label_yield" in rec and "maintenance" not in rec
+
+
+def test_collection_gap_metric_reflects_scheduler_reliability():
+    from cm.dataset import video_outcomes as vo
+    base = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    run_hours = [0, 4, 8, 21, 25, 38, 42]           # two 13h outages in a week
+    rows = [{"video_id": "v", "observed_at": (base + timedelta(hours=h)).isoformat(), "age_hours": 1 + h,
+             "views": 100 + h, "likes": 1, "comments": 0, "channel_subs": 1, "channel_views": 1,
+             "channel_videos": 1} for h in run_hours]
+    snaps = pd.DataFrame(rows)
+    vids = pd.DataFrame([_video("v")])
+    m = scorecard.foundation_metrics(vids, snaps, attach_channel_recent(vo(vids, snaps)), {"drop_rate": 0})
+    assert m["collection_gap_p90_hours"] > 9       # repeated outages push the p90 gap into red
+    assert scorecard.status("collection_gap_p90_hours", m["collection_gap_p90_hours"]) == "red"
