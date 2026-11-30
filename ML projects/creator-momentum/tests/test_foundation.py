@@ -151,3 +151,56 @@ def test_collection_gap_metric_reflects_scheduler_reliability():
     m = scorecard.foundation_metrics(vids, snaps, attach_channel_recent(vo(vids, snaps)), {"drop_rate": 0})
     assert m["collection_gap_p90_hours"] > 9       # repeated outages push the p90 gap into red
     assert scorecard.status("collection_gap_p90_hours", m["collection_gap_p90_hours"]) == "red"
+
+
+# --- Multi-horizon training on view-over-time snapshots --------------------------------------
+def test_pair_frame_uses_only_later_snapshots_and_weights_videos_equally():
+    from cm.dataset import build_pair_frame
+    videos, snaps = synthetic.generate(n_channels=30, n_videos=120, seed=8)
+    pairs = build_pair_frame(videos, snaps)
+    assert not pairs.empty
+    assert (pairs["horizon_hours"] >= 3).all()                      # target strictly later
+    assert (pairs["target_age_hours"] <= 200).all()
+    assert (pairs["target"] >= 0).all()                             # monotone views => no negative growth
+    assert pairs.groupby("video_id")["weight"].sum().round(6).eq(1.0).all()
+    assert pairs["horizon_hours"].max() > 72 and pairs["horizon_hours"].min() < 24   # spans horizons
+
+
+def test_shadow_mode_trains_on_early_real_data_but_never_deploys(tmp_path, monkeypatch):
+    from cm import config
+    monkeypatch.setattr(config, "MIN_PAIR_VIDEOS", 50)   # small test sample; real minimum is 300
+    videos, snaps = synthetic.generate(n_channels=150, n_videos=1500, seed=13)
+    pub = pd.to_datetime(videos.set_index("video_id")["published_at"], utc=True)
+    cutoff = pub.max() - timedelta(hours=10)
+    obs = pd.to_datetime(snaps["observed_at"], utc=True)
+    early = snaps[(obs <= cutoff) & (obs >= cutoff - timedelta(hours=48))]   # ~2 days of collection
+    out_dir = tmp_path / "current"
+    result = train(videos, early, "real", out_dir, candidate_dir=tmp_path / "cand")
+    assert result["mode"] == "shadow" and result["promoted"] is False
+    assert not out_dir.exists()                                    # nothing deployed
+    assert (tmp_path / "cand" / "model.joblib").exists()           # candidate kept for inspection
+    h = result["metrics"]["horizons"]
+    # Mechanics only: with ~2 days of a small sample the model may tie or trail the baseline,
+    # which is exactly why shadow models are evaluated but never deployed.
+    assert h["pairs"] > 0 and np.isfinite(h["improvement_vs_baseline"]) and h["by_horizon"]
+    assert result["gate"][0]["name"] == "day7_labels_available" and not result["gate"][0]["passed"]
+
+
+def test_trajectory_is_monotone_and_matches_day7_headline():
+    from cm.features import Observation
+    model = MomentumModel.load("models/current")
+    obs = Observation(views=20000, likes=900, comments=60, age_hours=10, published_at=T0, duration_sec=600,
+                      category_id=24, title="t", channel_subs=3e5, channel_views=6e7, channel_videos=500)
+    f = model.predict([obs])[0]
+    traj = f["trajectory"]
+    assert [p["age_hours"] for p in traj] == [24, 48, 72, 120, 168]
+    views = [p["views"] for p in traj]
+    assert views == sorted(views) and views[0] >= 20000
+    assert traj[-1]["views"] == f["predicted_views_day7"]
+    assert all(p["range_80pct"][0] <= p["views"] <= p["range_80pct"][1] for p in traj)
+
+
+def test_calibration_is_per_age_and_horizon():
+    model = MomentumModel.load("models/current")
+    assert any("|" in k for k in model.calibration)                 # age|horizon cells exist
+    assert model.multi_horizon and "pair_baseline" in model.bundle

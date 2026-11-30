@@ -60,7 +60,7 @@ In Claude, these tools open an interactive panel inside the conversation:
 
 | Tool | Panel |
 |---|---|
-| `predict_video` | Forecast card: day-7 forecast, 80% range bar (grey tick = views now), breakout verdict |
+| `predict_video` | Forecast card: day-7 forecast, 80% range bar (grey tick = views now), breakout verdict, and an *Expected views over time* curve (24h, 2d, 3d, 5d, 7d) with its 80% band |
 | `rising_videos`, `channel_momentum` | Ranked table with forecasts and verdict chips; titles open the video |
 | `prediction_history` | Accuracy tiles, a forecast-vs-actual chart, filters (All / With outcome / Waiting), 7d/14d/30d and Refresh buttons that reload the data in place |
 
@@ -78,6 +78,8 @@ Other MCP clients without app support get the same information as JSON text.
 |---|---|
 | `predicted_views_day7` | Median forecast of views at 168 hours after publishing |
 | `range_80pct` | 80% prediction interval — the outcome should land inside it about 4 times in 5 |
+| `trajectory` | Forecast views (and 80% range) at 24h, 48h, 72h, 120h and 168h after publishing; never decreasing |
+| `channel_baseline` | `recent_median` (channel's recent uploads, same format) or `lifetime_average` fallback |
 | `growth_multiple` | Forecast ÷ current views |
 | `channel_avg_views` | Channel lifetime views ÷ number of videos (the "usual" baseline) |
 | `breakout_score` | Forecast ÷ channel average. `≥3` breakout, `≥1.5` above usual, `0.67–1.5` typical, `<0.67` below usual |

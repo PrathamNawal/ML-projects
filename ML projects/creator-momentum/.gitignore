@@ -4,3 +4,4 @@ reports/
 mlruns/
 __pycache__/
 .pytest_cache/
+models/candidate/

@@ -122,3 +122,20 @@ YouTube quota stays at or below about 7 real runs a day. This needs no external 
 alternative (an external cron calling `workflow_dispatch`) would need a personal access token. Reliability is
 measured by the new `collection_gap_p90_hours` scorecard metric. Extra Actions usage: about 24 skip runs a day at
 1 billed minute each, roughly 700 minutes a month, which keeps the total inside the 2,000-minute free allowance.
+
+### 23. Multi-horizon training on real view-over-time snapshots, with a shadow mode
+A day-7 label needs a video tracked to 168 hours, so a day-7-only model can't learn from real data in its first week.
+The model now learns growth from age *a* to **any** later age *T*, using every pair of real snapshots of the same video,
+with `target_age_hours` and `log_horizon_hours` as features. Day 7 is simply T = 168.
+- **Earlier learning:** training on real data starts after about 2 days of collection, and each video yields many pairs.
+- **Trajectory product feature:** one model forecasts 24h, 48h, 72h, 5d and 7d.
+- **Shadow mode:** until 1000 day-7 labelled videos exist, the real-data model trains daily, reports accuracy per horizon on
+  held-out newer videos, and is saved as a `candidate-model` artifact, but is never deployed. Day-7 mode releases through the
+  same gate as before.
+- **No calendar leakage:** in day-7 mode, training pairs must have been observed before the calibration and test videos were
+  even published.
+- **Target sampling** is aligned with the forecast checkpoints (nearest snapshot to 24/48/72/120/168h, plus one random later
+  point). Without that, early videos rarely had 24–96h targets and the curve jumped 2.7× between 72h and 120h.
+- **Monotonic constraints** on the horizon features guarantee predicted views never fall as time passes.
+- **Conformal calibration** is per age × horizon bucket. Day-7-only calibration left 24h ranges covering 40%; now each horizon
+  covers about 80% (synthetic: ≤24h 80%, 24–72h 79%, >72h 80%).

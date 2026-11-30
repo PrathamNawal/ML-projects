@@ -4,14 +4,18 @@ Usage:
   python -m cm.train --source synthetic            # bootstrap model
   python -m cm.train --source real --data-dir data # real collected data
 
-Design (see docs/DECISIONS.md, ADRs 16-20):
+Design (see docs/DECISIONS.md, ADRs 16-23):
   * Data is validated first; corrupted series are dropped and reported.
-  * Splits are by VIDEO and by TIME: fit (oldest 70%) / calibrate (next 15%) / test (newest 15%).
-    No video ever appears on both sides of a split.
-  * Early stopping uses the calibration videos (never random rows of the training videos).
-  * Each video carries total weight 1, however many snapshots it contributed.
-  * The 80% range is conformalised per age bucket on the calibration videos.
-  * The release gate compares the challenger with the deployed champion on the same test videos.
+  * Multi-horizon training: the model learns growth from age a to ANY later age T from every pair of
+    real snapshots of the same video (target_age is a feature). Day-7 = target_age 168.
+  * Two modes:
+      day7   - enough day-7 labels: splits by publish time of labelled videos; training pairs must have
+               been observed BEFORE the calibration/test videos were published (no calendar leakage);
+               release gate on held-out day-7 accuracy vs baseline and vs the deployed champion.
+      shadow - not enough day-7 labels yet (first week of real data): train on real pairs, report
+               accuracy per horizon on held-out newer videos, save a candidate, never deploy.
+  * Early stopping and conformal calibration use later-in-time videos only.
+  * Each video carries total weight 1, however many snapshots/pairs it contributed.
 """
 
 from __future__ import annotations
@@ -36,9 +40,11 @@ from scipy.stats import spearmanr
 from sklearn.ensemble import HistGradientBoostingRegressor
 
 from . import config, scorecard, storage, synthetic
-from .dataset import attach_channel_recent, build_training_frame, channel_table, validate, video_outcomes
-from .features import CATEGORICAL, FEATURES
-from .model import AGE_BUCKETS, MomentumModel, age_bucket
+from .dataset import (attach_channel_recent, build_pair_frame, build_training_frame, channel_table,
+                      validate, video_outcomes)
+from .features import CATEGORICAL, FEATURES, HORIZON_FEATURES, MODEL_FEATURES
+from .model import AGE_BUCKETS, HORIZON_BUCKETS, MomentumModel, age_bucket
+from .model import horizon_bucket as _horizon_bucket
 
 log = logging.getLogger("cm.train")
 
@@ -71,6 +77,7 @@ def predict_baseline(baseline: dict, frame: pd.DataFrame) -> np.ndarray:
     return np.array([baseline["table"].get(k, baseline["global"]) for k in keys])
 
 
+
 # --- Fitting ---------------------------------------------------------------------------------
 def _xyw(df: pd.DataFrame, features: list[str]):
     return df[features].to_numpy(dtype=float), df["target"].to_numpy(dtype=float), df["weight"].to_numpy(dtype=float)
@@ -84,7 +91,9 @@ def _pinball(y, p, q, w) -> float:
 def _new_model(q: float, max_iter: int, warm_start: bool) -> HistGradientBoostingRegressor:
     return HistGradientBoostingRegressor(
         loss="quantile", quantile=q, max_iter=max_iter, learning_rate=0.06, max_leaf_nodes=31,
-        min_samples_leaf=40, l2_regularization=1.0, categorical_features=[f in CATEGORICAL for f in FEATURES],
+        min_samples_leaf=40, l2_regularization=1.0, categorical_features=[f in CATEGORICAL for f in MODEL_FEATURES],
+        # Growth can only increase with the horizon: enforce it in the trees, not just afterwards.
+        monotonic_cst=[1 if f in HORIZON_FEATURES else 0 for f in MODEL_FEATURES],
         early_stopping=False, warm_start=warm_start, random_state=17,
     )
 
@@ -92,8 +101,8 @@ def _new_model(q: float, max_iter: int, warm_start: bool) -> HistGradientBoostin
 def fit_quantile(q: float, fit_df: pd.DataFrame, stop_df: pd.DataFrame, step: int = 25, cap: int = 600,
                  patience: int = 3) -> tuple[HistGradientBoostingRegressor, int]:
     """Grow trees in steps; stop when pinball loss on the (later-in-time) stop set stops improving."""
-    Xf, yf, wf = _xyw(fit_df, FEATURES)
-    Xs, ys, ws = _xyw(stop_df, FEATURES)
+    Xf, yf, wf = _xyw(fit_df, MODEL_FEATURES)
+    Xs, ys, ws = _xyw(stop_df, MODEL_FEATURES)
     model = _new_model(q, step, warm_start=True)
     best_loss, best_iter, bad, it = np.inf, step, 0, step
     while it <= cap:
@@ -113,20 +122,30 @@ def fit_quantile(q: float, fit_df: pd.DataFrame, stop_df: pd.DataFrame, step: in
 
 
 def conformal_offsets(models: dict, calib: pd.DataFrame) -> dict:
-    """Split-conformal (CQR) offsets so that [q10 - o, q90 + o] covers ~80% per age bucket."""
-    X, y, _ = _xyw(calib, FEATURES)
+    """Split-conformal (CQR) offsets so [q10 - o, q90 + o] covers ~80%.
+
+    Keyed by "<age bucket>|<horizon bucket>" (horizon = target age - observation age), with fallbacks to
+    the age bucket alone and to "all". Short horizons need very different widths than day-7, so the
+    trajectory gets honest ranges at every checkpoint, not just at day 7.
+    """
+    X, y, _ = _xyw(calib, MODEL_FEATURES)
     scores = np.maximum(models["0.1"].predict(X) - y, y - models["0.9"].predict(X))
 
     def quantile(e: np.ndarray) -> float:
         n = len(e)
         return float(np.quantile(e, min(1.0, np.ceil((n + 1) * INTERVAL_LEVEL) / n), method="higher"))
 
+    ages = age_bucket(calib["age_hours"].to_numpy())
+    hors = _horizon_bucket(calib["target_age_hours"].to_numpy() - calib["age_hours"].to_numpy())
     offsets = {"all": quantile(scores)}
-    buckets = age_bucket(calib["age_hours"].to_numpy())
-    for b in np.unique(buckets):
-        sel = buckets == b
+    for b in np.unique(ages):
+        sel = ages == b
         if sel.sum() >= 50:
             offsets[str(int(b))] = quantile(scores[sel])
+        for h in np.unique(hors[sel]):
+            cell = sel & (hors == h)
+            if cell.sum() >= 50:
+                offsets[f"{int(b)}|{int(h)}"] = quantile(scores[cell])
     return offsets
 
 
@@ -235,25 +254,78 @@ def product_metrics(test: pd.DataFrame, pred_mid: np.ndarray) -> dict:
     }
 
 
-def backtest(frame: pd.DataFrame, n_trees: int, folds=(0.55, 0.70, 0.85), horizon: float = 0.15) -> dict:
-    """Rolling-origin check: train on everything before a cut, test on the next slice of time."""
-    order = frame.groupby("video_id")["published_at"].first().sort_values().index.to_numpy()
+def fit_pair_baseline(pairs: pd.DataFrame) -> dict:
+    """Median growth per (age bucket x horizon bucket x format): what you'd guess with no model."""
+    keys = [f"{a}|{h}|{s}" for a, h, s in zip(age_bucket(pairs["age_hours"].to_numpy()),
+                                               _horizon_bucket(pairs["horizon_hours"].to_numpy()),
+                                               pairs["is_short"].astype(int))]
+    table = pd.Series(pairs["target"].to_numpy()).groupby(pd.Series(keys)).median().to_dict()
+    return {"table": {k: float(v) for k, v in table.items()}, "global": float(pairs["target"].median())}
+
+
+def predict_pair_baseline(baseline: dict, pairs: pd.DataFrame) -> np.ndarray:
+    keys = [f"{a}|{h}|{s}" for a, h, s in zip(age_bucket(pairs["age_hours"].to_numpy()),
+                                               _horizon_bucket(pairs["horizon_hours"].to_numpy()),
+                                               pairs["is_short"].astype(int))]
+    return np.array([baseline["table"].get(k, baseline["global"]) for k in keys])
+
+
+def evaluate_horizons(model: MomentumModel, baseline: dict, pairs: pd.DataFrame) -> dict:
+    """Accuracy on real view-over-time pairs, overall and per horizon (available before day-7 labels)."""
+    if pairs.empty:
+        return {"pairs": 0}
+    X = pairs.reindex(columns=model.features).to_numpy(dtype=float)
+    y, w = pairs["target"].to_numpy(dtype=float), pairs["weight"].to_numpy(dtype=float)
+    pred = model.predict_growth(X)
+    err_m, err_b = np.abs(pred[:, 1] - y), np.abs(predict_pair_baseline(baseline, pairs) - y)
+    inside = ((y >= pred[:, 0]) & (y <= pred[:, 2])).astype(float)
+    out = {"pairs": int(len(pairs)), "videos": int(pairs["video_id"].nunique()),
+           "mae_model": round(float(np.average(err_m, weights=w)), 4),
+           "mae_baseline": round(float(np.average(err_b, weights=w)), 4),
+           "coverage_80pct_interval": round(float(np.average(inside, weights=w)), 4), "by_horizon": {}}
+    out["improvement_vs_baseline"] = round(1 - out["mae_model"] / out["mae_baseline"], 4) if out["mae_baseline"] else 0.0
+    labels = ["<=24h", "24-72h", ">72h"]
+    for b, lab in enumerate(labels):
+        sel = _horizon_bucket(pairs["horizon_hours"].to_numpy()) == b
+        if sel.sum() == 0:
+            continue
+        mm, mb = float(np.average(err_m[sel], weights=w[sel])), float(np.average(err_b[sel], weights=w[sel]))
+        out["by_horizon"][lab] = {"pairs": int(sel.sum()), "mae_model": round(mm, 4), "mae_baseline": round(mb, 4),
+                                  "improvement_vs_baseline": round(1 - mm / mb, 4) if mb else 0.0,
+                                  "coverage_80pct_interval": round(float(np.average(inside[sel], weights=w[sel])), 4)}
+    out["max_target_age_seen_hours"] = round(float(pairs["target_age_hours"].max()), 1)
+    return out
+
+
+def backtest(pairs: pd.DataFrame, day7: pd.DataFrame | None, n_trees: int, folds=(0.55, 0.70, 0.85),
+             horizon: float = 0.15) -> dict:
+    """Rolling-origin check. Train a median model on pairs observed before each cut; test on the next
+    slice of videos (day-7 rows when available, otherwise long-horizon pairs)."""
+    use_day7 = day7 is not None and not day7.empty
+    target = day7 if use_day7 else pairs[pairs["target_age_hours"] >= 96]
+    order = target.groupby("video_id")["published_at"].first().sort_values()
     n, out = len(order), []
     for f in folds:
-        tr_ids, te_ids = set(order[: int(n * f)]), set(order[int(n * f): int(n * min(f + horizon, 1.0))])
-        tr, te = frame[frame["video_id"].isin(tr_ids)], frame[frame["video_id"].isin(te_ids)]
-        if te["video_id"].nunique() < 20:
+        te_ids = set(order.index[int(n * f): int(n * min(f + horizon, 1.0))])
+        if len(te_ids) < 20:
             continue
-        Xt, yt, wt = _xyw(tr, FEATURES)
-        Xe, ye, we = _xyw(te, FEATURES)
+        cut = order.iloc[int(n * f)]
+        tr = pairs[(pairs["target_observed_at"] < cut) & ~pairs["video_id"].isin(te_ids)]
+        te = target[target["video_id"].isin(te_ids)]
+        if tr["video_id"].nunique() < 50:
+            continue
+        Xt, yt, wt = _xyw(tr, MODEL_FEATURES)
+        Xe, ye, we = _xyw(te, MODEL_FEATURES)
         m = _new_model(0.5, n_trees, warm_start=False).fit(Xt, yt, sample_weight=wt)
-        b = fit_baseline(tr)
+        base = (predict_baseline(fit_baseline(day7[day7["published_at"] < cut]), te) if use_day7
+                else predict_pair_baseline(fit_pair_baseline(tr), te))
         mae_m = np.average(np.abs(m.predict(Xe) - ye), weights=we)
-        mae_b = np.average(np.abs(predict_baseline(b, te) - ye), weights=we)
-        out.append({"train_videos": len(tr_ids), "test_videos": len(te_ids),
+        mae_b = np.average(np.abs(base - ye), weights=we)
+        out.append({"train_videos": int(tr["video_id"].nunique()), "test_videos": len(te_ids),
                     "improvement_vs_baseline": round(float(1 - mae_m / mae_b), 4)})
     imps = [f["improvement_vs_baseline"] for f in out]
-    return {"folds": out, "mean_improvement": round(float(np.mean(imps)), 4) if imps else None,
+    return {"target": "day7" if use_day7 else "pairs_target_age>=96h", "folds": out,
+            "mean_improvement": round(float(np.mean(imps)), 4) if imps else None,
             "min_improvement": round(float(np.min(imps)), 4) if imps else None}
 
 
@@ -327,21 +399,35 @@ def log_to_mlflow(params: dict, metrics: dict, artifact_dir: Path) -> str | None
 
 
 # --- Orchestration -----------------------------------------------------------------------------
+MIN_CALIB_ROWS = 200
+MIN_DAY7_TEST_VIDEOS = 100
+
+
+def _ids_by_time(frame: pd.DataFrame, fractions=SPLIT) -> list[set]:
+    order = frame.groupby("video_id")["published_at"].first().sort_values()
+    cuts = np.cumsum([int(len(order) * f) for f in fractions[:-1]])
+    return [set(g) for g in np.split(order.index.to_numpy(), cuts)], order
+
+
 def train(videos: pd.DataFrame, snapshots: pd.DataFrame, data_source: str, out_dir: Path,
-          force: bool = False, data_dir: Path | None = None) -> dict:
+          force: bool = False, data_dir: Path | None = None, candidate_dir: Path | None = None) -> dict:
     videos, snapshots, validation = validate(videos, snapshots)
     outcomes = attach_channel_recent(video_outcomes(videos, snapshots))
-    frame = build_training_frame(videos, snapshots, outcomes=outcomes)
+    day7 = build_training_frame(videos, snapshots, outcomes=outcomes)
+    pairs = build_pair_frame(videos, snapshots, outcomes=outcomes)
     foundation = scorecard.foundation_metrics(videos, snapshots, outcomes, validation)
-    n_videos = int(frame["video_id"].nunique()) if not frame.empty else 0
-    if n_videos < (200 if data_source == "synthetic" else config.MIN_LABELLED_VIDEOS):
-        return {"promoted": False, "reason": f"only {n_videos} labelled videos",
-                "validation": validation, "foundation": foundation}
+    n_day7 = int(day7["video_id"].nunique()) if not day7.empty else 0
+    n_pair = int(pairs["video_id"].nunique()) if not pairs.empty else 0
+    synthetic_run = data_source == "synthetic"
+    data_summary = {"day7_labelled_videos": n_day7, "pair_videos": n_pair, "pairs": int(len(pairs))}
+    if n_pair < (200 if synthetic_run else config.MIN_PAIR_VIDEOS):
+        return {"promoted": False, "mode": "none", "reason": f"only {n_pair} videos with snapshot pairs",
+                "data": data_summary, "validation": validation, "foundation": foundation}
 
     champion_model = None
     if (out_dir / "metadata.json").exists():
         prev = json.loads((out_dir / "metadata.json").read_text())
-        if prev.get("data_source") == "real" and data_source == "synthetic" and not force:
+        if prev.get("data_source") == "real" and synthetic_run and not force:
             return {"promoted": False, "reason": "refusing to replace a real-data model with a synthetic one"}
         if prev.get("data_source") == "real":
             try:
@@ -349,30 +435,67 @@ def train(videos: pd.DataFrame, snapshots: pd.DataFrame, data_source: str, out_d
             except Exception as exc:  # noqa: BLE001
                 log.warning("champion could not be loaded (%s); comparing against baseline only", exc)
 
-    fit_df, calib_df, test_df = time_split(frame)
-    baseline = fit_baseline(fit_df)
+    mode = "day7" if n_day7 >= (200 if synthetic_run else config.MIN_LABELLED_VIDEOS) else "shadow"
+    if mode == "day7":
+        (fit_ids, cal_ids, test_ids), order = _ids_by_time(day7)
+        t_cal = order[order.index.isin(cal_ids)].min()
+        held_out = cal_ids | test_ids
+        fit_pairs = pairs[(pairs["target_observed_at"] < t_cal) & ~pairs["video_id"].isin(held_out)]
+        stop_rows = day7[day7["video_id"].isin(cal_ids)]
+        cal_pairs = pairs[pairs["video_id"].isin(cal_ids)]
+        if len(stop_rows) < MIN_CALIB_ROWS:
+            stop_rows = cal_pairs
+        cal_rows = pd.concat([day7[day7["video_id"].isin(cal_ids)], cal_pairs], ignore_index=True)
+        test_day7 = day7[day7["video_id"].isin(test_ids)]
+        test_pairs = pairs[pairs["video_id"].isin(test_ids)]
+    else:
+        (fit_ids, cal_ids, test_ids), order = _ids_by_time(pairs)
+        fit_pairs = pairs[pairs["video_id"].isin(fit_ids)]
+        cal_all = pairs[pairs["video_id"].isin(cal_ids)]
+        stop_rows = cal_all[cal_all["target_age_hours"] >= 96]
+        if len(stop_rows) < MIN_CALIB_ROWS:
+            stop_rows = cal_all
+        cal_rows = cal_all
+        test_day7 = day7.iloc[0:0]
+        test_pairs = pairs[pairs["video_id"].isin(test_ids)]
+
     models, trees = {}, {}
     for q in config.QUANTILES:
-        models[str(q)], trees[str(q)] = fit_quantile(q, fit_df, calib_df)
-    calibration = conformal_offsets(models, calib_df)
-    bundle = {"models": models, "baseline": baseline, "features": FEATURES, "calibration": calibration,
-              "channels": channel_table(outcomes)}
+        models[str(q)], trees[str(q)] = fit_quantile(q, fit_pairs, stop_rows)
+    calibration = conformal_offsets(models, cal_rows)
+    bundle = {"models": models, "features": MODEL_FEATURES, "calibration": calibration,
+              "channels": channel_table(outcomes), "pair_baseline": fit_pair_baseline(fit_pairs)}
     version = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    lite_meta = {"version": version, "sklearn_version": sklearn.__version__}
-    challenger = MomentumModel(bundle, lite_meta)
-    metrics = evaluate(challenger, baseline, test_df)
-    metrics["backtest"] = backtest(pd.concat([fit_df, calib_df, test_df]), trees["0.5"])
-    champion_metrics = evaluate(champion_model, baseline, test_df) if champion_model else None
-    gate = release_gate(metrics, champion_metrics, validation, data_source)
+    challenger = MomentumModel(bundle, {"version": version, "sklearn_version": sklearn.__version__})
+    horizons = evaluate_horizons(challenger, bundle["pair_baseline"], test_pairs)
+
+    metrics: dict = {"horizons": horizons}
+    gate: list[dict] = []
+    champion_metrics = None
+    if mode == "day7" and test_day7["video_id"].nunique() >= (20 if synthetic_run else MIN_DAY7_TEST_VIDEOS):
+        baseline = fit_baseline(day7[~day7["video_id"].isin(held_out)])
+        bundle["baseline"] = baseline
+        metrics.update(evaluate(challenger, baseline, test_day7))
+        metrics["horizons"] = horizons
+        champion_metrics = evaluate(champion_model, baseline, test_day7) if champion_model else None
+        gate = release_gate(metrics, champion_metrics, validation, data_source)
+    else:
+        mode = "shadow"
+        bundle["baseline"] = fit_pair_baseline(fit_pairs)
+        gate = [{"name": "day7_labels_available", "passed": False,
+                 "detail": f"{n_day7} day-7 labelled videos (need {config.MIN_LABELLED_VIDEOS}); shadow model only"}]
+    metrics["backtest"] = backtest(pairs, day7 if mode == "day7" else None, trees["0.5"])
     scored = scorecard.card({**foundation, **scorecard.model_metrics(metrics)})
 
     metadata = {
         "version": version,
         "data_source": data_source,
+        "mode": mode,
         "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "n_videos": n_videos,
-        "n_rows": int(len(frame)),
-        "train_window": [str(frame["published_at"].min()), str(frame["published_at"].max())],
+        "n_videos": n_pair,
+        "n_rows": int(len(fit_pairs)),
+        "data": data_summary,
+        "train_window": [str(pairs["published_at"].min()), str(pairs["published_at"].max())],
         "metrics": metrics,
         "champion_metrics": {k: champion_metrics[k] for k in ("mae_log_growth_model", "coverage_80pct_interval")}
                             if champion_metrics else None,
@@ -383,34 +506,43 @@ def train(videos: pd.DataFrame, snapshots: pd.DataFrame, data_source: str, out_d
         "calibration": calibration,
         "trees": trees,
         "horizon_hours": config.HORIZON_HOURS,
-        "model_type": "HistGradientBoosting quantile (q10/q50/q90) on log view growth, conformalised 80% interval",
-        "features": FEATURES,
+        "model_type": ("HistGradientBoosting quantile (q10/q50/q90), multi-horizon log view growth from real "
+                       "snapshot pairs, conformalised 80% interval"),
+        "features": MODEL_FEATURES,
         "sklearn_version": sklearn.__version__,
         "manifest": manifest(data_dir),
     }
-    if data_source == "synthetic":
+    if synthetic_run:
         metadata["warning"] = ("Bootstrap model trained on SIMULATED data. Forecasts demonstrate the pipeline "
                                "but are not grounded in real YouTube behaviour yet.")
 
-    passed = all(c["passed"] for c in gate)
-    result = {"promoted": False, "version": version, "gate": gate, "metrics": metrics,
-              "scorecard": scored, "recommendation": metadata["recommendation"]}
+    passed = mode == "day7" and all(c["passed"] for c in gate)
+    result = {"promoted": False, "mode": mode, "version": version, "data": data_summary, "gate": gate,
+              "metrics": metrics, "scorecard": scored, "recommendation": metadata["recommendation"]}
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp) / "bundle"
         stage.mkdir()
         joblib.dump(bundle, stage / "model.joblib", compress=3)
-        frame[FEATURES].sample(min(3000, len(frame)), random_state=17).to_parquet(stage / "reference.parquet")
+        ref = day7 if len(day7) >= 500 else pairs
+        ref[FEATURES].sample(min(3000, len(ref)), random_state=17).to_parquet(stage / "reference.parquet")
         (stage / "metadata.json").write_text(json.dumps(metadata, indent=2, default=str))
         flat = {k: v for k, v in metrics.items() if isinstance(v, (int, float))}
+        flat.update({f"horizon_{k}": v for k, v in horizons.items() if isinstance(v, (int, float))})
         flat.update({f"foundation_{k}": v for k, v in foundation.items() if isinstance(v, (int, float))})
-        run_id = log_to_mlflow({"version": version, "data_source": data_source, "n_videos": n_videos,
-                                "promoted": passed or force}, flat, stage)
-        if not passed and not force:
-            result["reason"] = "release gate failed: " + ", ".join(c["name"] for c in gate if not c["passed"])
-            return result
+        run_id = log_to_mlflow({"version": version, "data_source": data_source, "mode": mode,
+                                "n_videos": n_pair, "promoted": passed or force}, flat, stage)
         if run_id:
             metadata["mlflow_run_id"] = run_id
             (stage / "metadata.json").write_text(json.dumps(metadata, indent=2, default=str))
+        if candidate_dir is not None:  # always keep the latest candidate for inspection (gitignored)
+            if candidate_dir.exists():
+                shutil.rmtree(candidate_dir)
+            shutil.copytree(stage, candidate_dir)
+        if not (passed or (force and mode == "day7")):
+            result["reason"] = ("shadow mode: real-data model trained and evaluated per horizon; release waits "
+                                "for day-7 labels" if mode == "shadow" else
+                                "release gate failed: " + ", ".join(c["name"] for c in gate if not c["passed"]))
+            return result
         out_dir.mkdir(parents=True, exist_ok=True)
         for f in ("model.joblib", "metadata.json", "reference.parquet"):
             shutil.copy2(stage / f, out_dir / f)
@@ -424,6 +556,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--source", choices=["synthetic", "real"], required=True)
     parser.add_argument("--data-dir", type=Path, default=config.PROJECT_DIR / "data")
     parser.add_argument("--out-dir", type=Path, default=config.MODEL_DIR)
+    parser.add_argument("--candidate-dir", type=Path, default=config.PROJECT_DIR / "models" / "candidate")
     parser.add_argument("--force", action="store_true", help="promote even if the release gate fails")
     args = parser.parse_args(argv)
 
@@ -433,13 +566,21 @@ def main(argv: list[str] | None = None) -> int:
     else:
         videos, _channels, snapshots = storage.load_tables(args.data_dir)
         data_dir = args.data_dir
-    result = train(videos, snapshots, args.source, args.out_dir, force=args.force, data_dir=data_dir)
+    result = train(videos, snapshots, args.source, args.out_dir, force=args.force, data_dir=data_dir,
+                   candidate_dir=args.candidate_dir)
     summary = {k: v for k, v in result.items() if k not in ("metrics", "scorecard")}
+    if "metrics" in result:
+        summary["horizons"] = result["metrics"].get("horizons")
+        summary["headline"] = {k: result["metrics"].get(k) for k in
+                               ("improvement_vs_baseline", "improvement_ci90", "coverage_80pct_interval",
+                                "median_ape_day7_views", "worst_slice_error_ratio") if k in result["metrics"]}
+        summary["backtest"] = result["metrics"].get("backtest")
     print(json.dumps(summary, indent=2, default=str))
     step = os.environ.get("GITHUB_STEP_SUMMARY")
     if step:
         with open(step, "a") as fh:
-            fh.write(f"## Training ({args.source}) — {'PROMOTED' if result.get('promoted') else 'not promoted'}\n\n")
+            status = "PROMOTED" if result.get("promoted") else f"not promoted ({result.get('mode', 'n/a')} mode)"
+            fh.write(f"## Training ({args.source}) — {status}\n\n")
             scored = result.get("scorecard") or scorecard.card(result.get("foundation") or {})
             if scored:
                 fh.write(scorecard.markdown(scored, "Foundation scorecard") + "\n")

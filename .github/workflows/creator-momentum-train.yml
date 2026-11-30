@@ -60,6 +60,14 @@ jobs:
           git add "ML projects/creator-momentum/models/current"
           git commit -m "creator-momentum: promote retrained model"
           git push origin "HEAD:${DEPLOY_BRANCH}"
+      - name: Keep the latest candidate model (shadow or rejected) for inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-model
+          path: ML projects/creator-momentum/models/candidate
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Keep MLflow runs (when not using a remote tracking server)
         if: always()
         uses: actions/upload-artifact@v4

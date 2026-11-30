@@ -30,14 +30,18 @@ counter frozen for ≥24 h while young are dropped and counted in `data_drop_rat
 
 ## Model
 Three `HistGradientBoostingRegressor` models with quantile loss (q = 0.1, 0.5, 0.9) predicting log view
-growth. Category is a native categorical feature.
+growth **from the observation age to any later target age**. They are trained on every pair of real snapshots of the same
+video, with target sampling aligned to the 24/48/72/120/168h checkpoints. Day 7 is target age 168, and the same model draws the
+24h–7d trajectory. Monotonic constraints keep growth non-decreasing in the horizon. Category is a native categorical feature.
+- **Shadow mode:** until 1,000 videos have real day-7 labels, real-data models are trained and evaluated per horizon but not
+  deployed. They are kept as the `candidate-model` artifact of the retrain workflow.
 - **Splits are by video and by time:** fit on the oldest 70% of videos, calibrate on the next 15%,
   test on the newest 15%. No video appears in two splits.
 - **Early stopping** grows trees in steps of 25 and stops when pinball loss on the calibration videos stops
   improving. It never uses random rows, which would leak the same video into both sides.
 - **Video weighting:** each video carries total weight 1, however many snapshots it contributed.
-- **Conformalised interval:** split-conformal (CQR) offsets per age bucket, estimated on the calibration videos,
-  widen or narrow the q10–q90 band so that it covers about 80% of outcomes.
+- **Conformalised interval:** split-conformal (CQR) offsets per age × horizon bucket, estimated on the calibration videos,
+  so the 80% range covers about 80% at every point of the trajectory, not just at day 7.
 - **Channel baseline:** the median day-7 views of the channel's earlier labelled uploads of the same format,
   which is time-respecting so there is no leakage. It is a feature and the denominator of `breakout_score`. When a
   channel has fewer than 3 such uploads, the lifetime views ÷ videos fallback is used and flagged in the response.
@@ -46,16 +50,17 @@ growth. Category is a native categorical feature.
 [SUCCESS_METRICS.md](SUCCESS_METRICS.md).
 
 ## Current metrics — bootstrap model (synthetic data)
-Version `20261130-042031`, 11,861 simulated videos (139 corrupted series dropped by validation).
+Version `20261130-075211`, 11,861 simulated videos, 208,077 training pairs.
 
 | Metric | Value |
 |---|---|
-| MAE of log growth — model / baseline | 0.1344 / 0.1616 (**−16.9%**, 90% CI 15.3%–18.2%) |
-| Rolling backtest (3 folds) | mean 17.6%, worst fold 16.9% |
-| Coverage of the 80% interval | 79.4% (71.7% before conformal calibration) |
-| Median absolute % error of day-7 views (per video) | 10.9% |
-| Breakout top-decile precision | 84.3% |
-| Worst-segment error ratio | 1.063 |
+| Day-7 MAE of log growth — improvement vs baseline | **16.7%** (90% CI 15.2%–18.2%) |
+| Rolling backtest (3 folds, day 7) | mean 17.1%, worst fold 16.9% |
+| Coverage of the 80% interval at day 7 | 79.7% |
+| By horizon: improvement / coverage | ≤24h 31.5% / 79.9% · 24–72h 20.6% / 79.4% · >72h 17.1% / 79.6% |
+| Median absolute % error of day-7 views (per video) | 10.5% |
+| Breakout top-decile precision | 83.7% |
+| Worst-segment error ratio | 1.061 |
 
 These numbers are optimistic because the simulator is cleaner than reality. Expect real-data errors to be
 substantially higher; live metrics come from `model_info` and the weekly scorecard.
@@ -67,6 +72,7 @@ if any scorecard metric is red. See [SUCCESS_METRICS.md](SUCCESS_METRICS.md).
 
 ## Next improvements (backlog, prioritised by the scorecard)
 - Growth-velocity features from the last two snapshots (needs serve-time history or feature masking).
+- Multi-step trajectory refinement once real 24–72h accuracy is known (e.g. a separate short-horizon model).
 - Reliable Shorts detection (today: duration ≤ 180 s) and per-format models if the format slice lags.
 - A second, non-popularity channel discovery route if `channel_size=<100k` keeps lagging.
 - Festival/IPL calendar features; romanised-Hindi language detection; small hyperparameter search.

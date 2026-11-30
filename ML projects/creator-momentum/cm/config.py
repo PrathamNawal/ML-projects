@@ -48,7 +48,11 @@ DORMANT_CHANNEL_CHECK_HOURS = float(os.environ.get("CM_DORMANT_CHANNEL_CHECK_HOU
 RUN_QUOTA_BUDGET = int(os.environ.get("CM_RUN_QUOTA_BUDGET", "1500"))
 
 # Training gates.
-MIN_LABELLED_VIDEOS = int(os.environ.get("CM_MIN_LABELLED_VIDEOS", "2000"))
+# Day-7 labelled videos needed before a real-data model can be evaluated at day 7 and released.
+MIN_LABELLED_VIDEOS = int(os.environ.get("CM_MIN_LABELLED_VIDEOS", "1000"))
+# Videos with at least one (earlier, later) snapshot pair needed to train at all (shadow or release).
+MIN_PAIR_VIDEOS = int(os.environ.get("CM_MIN_PAIR_VIDEOS", "300"))
+TRAJECTORY_HOURS = (24.0, 48.0, 72.0, 120.0, 168.0)
 MIN_IMPROVEMENT_VS_BASELINE = 0.05  # median model must cut baseline MAE by >= 5%
 QUANTILES = (0.1, 0.5, 0.9)
 
