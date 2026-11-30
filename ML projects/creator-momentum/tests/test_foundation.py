@@ -8,6 +8,7 @@ the scorecard decision rule and adaptive collection.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import joblib
@@ -204,3 +205,15 @@ def test_calibration_is_per_age_and_horizon():
     model = MomentumModel.load("models/current")
     assert any("|" in k for k in model.calibration)                 # age|horizon cells exist
     assert model.multi_horizon and "pair_baseline" in model.bundle
+
+
+def test_training_survives_features_that_are_entirely_missing(tmp_path, monkeypatch):
+    """Real day-1 data: no video has reached day 7, so channel recent-median features are all NaN."""
+    from cm import config
+    monkeypatch.setattr(config, "MIN_PAIR_VIDEOS", 50)
+    videos, snaps = synthetic.generate(n_channels=100, n_videos=800, seed=31)
+    young = snaps[snaps["age_hours"] <= 120]                      # nobody is labelled yet
+    result = train(videos, young, "real", tmp_path / "current", candidate_dir=tmp_path / "cand")
+    assert result["mode"] == "shadow" and result["metrics"]["horizons"]["pairs"] > 0
+    meta = json.loads((tmp_path / "cand" / "metadata.json").read_text())
+    assert "log_channel_recent_median" in meta["features_unavailable_in_training"]
