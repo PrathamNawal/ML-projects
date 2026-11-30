@@ -130,3 +130,10 @@ def test_adaptive_channel_check_interval():
     assert collect.check_interval_hours(pd.Timestamp(now - timedelta(days=7)), now) == 12
     assert collect.check_interval_hours(pd.Timestamp(now - timedelta(days=30)), now) == 24
     assert collect.check_interval_hours(None, now) == 12
+
+
+def test_recommendation_does_not_mistake_missing_data_for_green():
+    assert scorecard.recommendation(scorecard.card({"label_yield": None})).startswith("Not enough data")
+    partial = scorecard.card({"early_coverage": 0.5, "label_yield": None, "data_drop_rate": 0.0})
+    rec = scorecard.recommendation(partial)
+    assert "too early" in rec and "label_yield" in rec and "maintenance" not in rec
