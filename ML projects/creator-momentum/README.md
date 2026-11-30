@@ -142,11 +142,11 @@ curl -s -X POST https://creator-momentum.onrender.com/predict \
 | Workflow | Schedule | Purpose | Est. Actions minutes / month |
 |---|---|---|---|
 | `creator-momentum / CI` | on push/PR | Tests + bundled model smoke test | ~3 per push |
-| `creator-momentum / collect data` | every 4h | Snapshots into the data release | ~500 |
+| `creator-momentum / collect data` | attempted hourly; collects when the last snapshot is ≥ 3.5h old (≈ every 4h) | Snapshots into the data release | ~1,200 (incl. ~700 for 1-minute skip checks) |
 | `creator-momentum / retrain` | daily 03:11 IST | Retrain, gate, commit model | ~150 |
 | `creator-momentum / monitor` | Mondays 09:53 IST | Live accuracy + drift report (artifact) | ~20 |
 
-The repo is private, so the free GitHub plan allows 2,000 Actions minutes a month; this budget uses about 700.
+The repo is private, so the free GitHub plan allows 2,000 Actions minutes a month; this budget uses about 1,400.
 YouTube quota: the collector caps itself at 1,500 units per run (~9,000/day of the free 10,000); it never uses
 `search.list`. Tunables live in `cm/config.py` (env-overridable: `CM_MAX_CHANNELS`, `CM_RUN_QUOTA_BUDGET`,
 `CM_CHANNEL_CHECK_HOURS`, `CM_MIN_LABELLED_VIDEOS`).

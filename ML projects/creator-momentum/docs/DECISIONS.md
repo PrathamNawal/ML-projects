@@ -112,3 +112,13 @@ and every weekly monitoring run. See [SUCCESS_METRICS.md](SUCCESS_METRICS.md).
 Channels that uploaded in the last 3 days are checked every 4 hours, others every 12 hours, and dormant channels
 every 24 hours. Channels stay tracked by recent activity, not only while they trend. Each video records when and how
 it was discovered, so early coverage and sampling bias can be measured.
+
+### 22. Reliable collection cadence on GitHub's free scheduler
+The first days of real data showed scheduled runs about 9 hours apart on a 4-hour cron, because GitHub delays or drops
+scheduled runs under load. Early coverage was the first amber metric (18%). The collector is now *attempted* hourly
+at minute 41, away from congested top-of-hour slots. A gate step that costs seconds skips the run unless the newest
+snapshot is at least 3.5 hours old. Delayed or dropped attempts are absorbed, the cadence stays near 4 hours, and the
+YouTube quota stays at or below about 7 real runs a day. This needs no external scheduler or extra token; the
+alternative (an external cron calling `workflow_dispatch`) would need a personal access token. Reliability is
+measured by the new `collection_gap_p90_hours` scorecard metric. Extra Actions usage: about 24 skip runs a day at
+1 billed minute each, roughly 700 minutes a month, which keeps the total inside the 2,000-minute free allowance.

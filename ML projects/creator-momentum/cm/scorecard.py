@@ -24,6 +24,7 @@ TARGETS: dict[str, tuple[str, float, float, str, str]] = {
     "early_coverage": ("min", 0.30, 0.15, "data", "Tracked videos first observed within 6h of upload"),
     "median_label_gap_hours": ("max", 12.0, 24.0, "data", "Median hours between nearest snapshot and day 7"),
     "data_drop_rate": ("max", 0.05, 0.20, "data", "Video series rejected by quality checks"),
+    "collection_gap_p90_hours": ("max", 5.0, 9.0, "data", "90th-percentile gap between collector runs, last 7 days"),
     "channel_baseline_coverage": ("min", 0.60, 0.30, "data", "Videos with a channel recent-median baseline"),
     "improvement_vs_baseline": ("min", 0.15, 0.05, "model", "Error reduction vs age x format baseline"),
     "interval_coverage": ("band", 0.75, 0.70, "model", "Outcomes inside the 80% range (target 75-85%)"),
@@ -54,6 +55,9 @@ def foundation_metrics(videos: pd.DataFrame, snapshots: pd.DataFrame, outcomes: 
         return {"label_yield": None, "early_coverage": None, "median_label_gap_hours": None,
                 "data_drop_rate": validation.get("drop_rate"), "channel_baseline_coverage": None}
     now = pd.to_datetime(snapshots["observed_at"], utc=True).max()
+    runs = pd.Series(pd.to_datetime(snapshots["observed_at"], utc=True).unique()).sort_values()
+    runs = runs[runs >= now - timedelta(days=7)]
+    gaps = runs.diff().dropna().dt.total_seconds() / 3600
     published = pd.to_datetime(outcomes["published_at"], utc=True)
     eligible = outcomes[published <= now - timedelta(hours=200)]
     labelled = outcomes.dropna(subset=["final_log_views"])
@@ -64,6 +68,7 @@ def foundation_metrics(videos: pd.DataFrame, snapshots: pd.DataFrame, outcomes: 
         "early_coverage": _r((outcomes["first_obs_age_hours"] <= 6).mean()),
         "median_label_gap_hours": _r(labelled["label_gap_hours"].median(), 1) if len(labelled) else None,
         "data_drop_rate": validation.get("drop_rate"),
+        "collection_gap_p90_hours": _r(float(np.percentile(gaps, 90)), 1) if len(gaps) >= 3 else None,
         "channel_baseline_coverage": _r(has_recent[labelled.index].mean()) if has_recent is not None and len(labelled) else None,
         "median_first_seen_age_hours": _r(outcomes["first_obs_age_hours"].median(), 1),
         "labelled_videos": int(len(labelled)),
@@ -89,7 +94,7 @@ def card(metrics: dict) -> dict:
             continue
         direction, green, red, layer, desc = TARGETS[name]
         shown = f"{green:.0%}" if green <= 1 and "ratio" not in name else f"{green:g}"
-        if "hours" in name:
+        if "hours" in name:  # e.g. 12h, 5h
             shown = f"{green:g}h"
         target = "75-85%" if direction == "band" else (f">= {shown}" if direction == "min" else f"<= {shown}")
         out[name] = {"value": value, "status": status(name, value), "layer": layer, "target": target,
