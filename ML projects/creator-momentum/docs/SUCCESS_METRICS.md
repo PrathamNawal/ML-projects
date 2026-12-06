@@ -15,7 +15,7 @@ Targets are **provisional** until about two weeks of real data set a baseline. R
 | `early_coverage` | Tracked videos first observed within 6 h of upload. It's a leading indicator, available before labels exist. | ≥ 30% | < 15% |
 | `median_label_gap_hours` | Median distance between the nearest snapshot and 168 h | ≤ 12 h | > 24 h |
 | `data_drop_rate` | Video series rejected by validation (view-count reversals, frozen counters) | ≤ 5% | > 20% |
-| `collection_gap_p90_hours` | 90th-percentile gap between collector runs over the last 7 days, which measures how reliable the scheduler is | ≤ 5 h | > 9 h |
+| `collection_gap_p90_hours` | 90th-percentile gap between collector runs over the last 7 days, which measures how reliable the scheduler is (diagnosis and fix: DECISIONS #24) | ≤ 5 h | > 9 h |
 | `channel_baseline_coverage` | Labelled videos whose channel has ≥ 3 earlier labelled uploads of the same format | ≥ 60% | < 30% |
 
 ## Layer 2 — Model quality: does it predict well?

@@ -48,6 +48,7 @@ flowchart LR
     T -->|commit models/current| G[(repo branch)]
     R --> MON[monitor<br/>weekly: accuracy + Evidently drift]
   end
+  X[external cron<br/>every 30 min:<br/>cm.cadence dispatch] -->|workflow_dispatch when due| C
   YT[YouTube Data API v3] --> C
   G -->|auto-deploy| S[Render: FastAPI + MCP]
   YT -->|live stats per request| S
@@ -85,9 +86,10 @@ Everything below is the only work left for a human; the code already handles eac
 | 3 | Add it as a **Render env var** `YOUTUBE_API_KEY` | Live MCP/REST tools | Render dashboard → `creator-momentum` → *Environment* → add → *Save* (redeploys) |
 | 4 | **Merge the PR into `master`** | GitHub only runs scheduled workflows on the default branch | GitHub PR page |
 | 5 | Point Render at `master` | Retrained models are committed to `master` (override with repo variable `CM_DEPLOY_BRANCH` if you deploy another branch) | Render → `creator-momentum` → *Settings → Build & Deploy → Branch* |
+| 5b | **Set up the collection trigger** | GitHub drops most scheduled runs; an external cron keeps the 4 h cadence | See [Collection trigger](#collection-trigger) below |
 | 6 | *(Optional)* DagsHub MLflow | Hosted experiment tracking UI | Create a DagsHub repo, then add secrets `MLFLOW_TRACKING_URI` (`https://dagshub.com/<user>/<repo>.mlflow`), `MLFLOW_TRACKING_USERNAME`, `MLFLOW_TRACKING_PASSWORD` (a DagsHub token). Without them, runs are kept as a workflow artifact `mlflow-local`. |
 
-After step 4 the collector runs every 4 hours. The first real model is trained automatically once
+After steps 4 and 5b the collector runs every 4 hours. The first real model is trained automatically once
 **2,000 videos** have reached day 7 (typically 8–10 days after the key is added). Until then the
 service keeps the bootstrap model and every response says `data_source: synthetic`.
 
@@ -142,16 +144,44 @@ curl -s -X POST https://creator-momentum.onrender.com/predict \
 | Workflow | Schedule | Purpose | Est. Actions minutes / month |
 |---|---|---|---|
 | `creator-momentum / CI` | on push/PR | Tests + bundled model smoke test | ~3 per push |
-| `creator-momentum / collect data` | attempted hourly; collects when the last snapshot is ≥ 3.5h old (≈ every 4h) | Snapshots into the data release | ~1,200 (incl. ~700 for 1-minute skip checks) |
+| `creator-momentum / collect data` | started by the external trigger when the last snapshot is ≥ 3.75h old (≈ every 4h); backup cron every 3h | Snapshots into the data release | ~1,450 (6 runs/day × ~8 min) + ≤ 240 worst case for backup skip checks |
 | `creator-momentum / retrain` | daily 03:11 IST | Retrain, gate, commit model | ~150 |
 | `creator-momentum / monitor` | Mondays 09:53 IST | Live accuracy + drift report (artifact) | ~20 |
 
-The repo is private, so the free GitHub plan allows 2,000 Actions minutes a month; this budget uses about 1,400.
+The repo is private, so the free GitHub plan allows 2,000 Actions minutes a month; this budget uses about 1,650
+(at most about 1,850 if GitHub delivered every backup attempt). A real collector run takes 7–8 minutes because it
+spends its full 1,500-unit YouTube budget, so the number of real runs, not skip checks, dominates the bill.
 YouTube quota: the collector caps itself at 1,500 units per run (~9,000/day of the free 10,000); it never uses
 `search.list`. Tunables live in `cm/config.py` (env-overridable: `CM_MAX_CHANNELS`, `CM_RUN_QUOTA_BUDGET`,
 `CM_CHANNEL_CHECK_HOURS`, `CM_MIN_LABELLED_VIDEOS`).
 
-**Manual runs:** every workflow has *Run workflow* in the Actions tab. `retrain` has a `force` switch to
+### Collection trigger
+
+GitHub's scheduler delivered only 11 of ~144 hourly attempts in the first week of real data (DECISIONS #24), so the
+collector is started from outside. `python -m cm.cadence dispatch` (standard library only) reads the data release,
+and calls `workflow_dispatch` with `force=false` only when the newest snapshot is at least `MIN_GAP_HOURS` (3.75)
+old and no collector run is queued or running. Ticks that are not due cost no Actions minutes. The workflow
+re-checks the same rule, so a duplicate trigger only costs a 1-minute skip.
+
+1. **Token.** GitHub → *Settings → Developer settings → Fine-grained tokens* → repository access **only
+   `ML-projects`**, permissions **Actions: Read and write** and **Contents: Read-only**. Set an expiry and a reminder
+   to rotate it.
+2. **Render cron job** (recommended; Render bills cron jobs by the second with a $1/month minimum, so expect $1/month):
+   *New → Cron Job* → this repo, branch `master`, runtime Python 3, region Singapore, plan Starter.
+   - Schedule: `*/30 * * * *`
+   - Build command: `echo "no dependencies"`
+   - Command: `cd "ML projects/creator-momentum" && python -m cm.cadence dispatch`
+   - Environment: `GH_DISPATCH_TOKEN=<token from step 1>`, `GITHUB_REPOSITORY=PrathamNawal/ML-projects`
+3. **Check:** in the cron job's logs each tick prints `skip: …` or `dispatched: …`. Within a day, Actions should
+   show `workflow_dispatch` runs about 4 h apart, and the next scorecard should show `collection_gap_p90_hours` ≤ 5.
+
+Any other always-on scheduler works the same way: a free Cloudflare Worker cron trigger calling the same two API
+endpoints, or `*/30 * * * * cd ".../creator-momentum" && GH_DISPATCH_TOKEN=... python3 -m cm.cadence dispatch`
+on a machine that is always on. If the external trigger stops, the 3-hourly GitHub backup cron still collects,
+but at GitHub's unreliable cadence.
+
+**Manual runs:** every workflow has *Run workflow* in the Actions tab. The collector's `force` switch is on by
+default, so a manual run always collects. `retrain` has a `force` switch to
 promote a model that fails the gate (use with care).
 
 **Rollback:** revert the last `creator-momentum: promote retrained model` commit; Render redeploys the previous model.
@@ -167,7 +197,7 @@ to wake. The first Claude call after a quiet period may time out — simply retr
 cd "ML projects/creator-momentum"
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-train.txt
-python -m pytest -q                              # 36 tests, fake YouTube API, no key needed
+python -m pytest -q                              # 43 tests, fake YouTube API, no key needed
 python -m cm.train --source synthetic            # rebuild the bootstrap model
 CM_HISTORY_BACKEND=memory uvicorn app.server:app --port 8000   # http://localhost:8000/docs, MCP at /mcp
 YOUTUBE_API_KEY=... python -m cm.collect --data-dir data --no-sync   # one local collector run
@@ -185,6 +215,7 @@ ML projects/creator-momentum/
 │   ├── features.py        shared feature engineering (train == serve)
 │   ├── youtube.py         YouTube Data API client with quota accounting
 │   ├── collect.py         scheduled data collection
+│   ├── cadence.py         is a collection due? + external workflow_dispatch trigger
 │   ├── storage.py         rolling data store on a GitHub Release
 │   ├── dataset.py         labelling: snapshots -> training rows
 │   ├── synthetic.py       simulator for the bootstrap model

@@ -114,6 +114,7 @@ every 24 hours. Channels stay tracked by recent activity, not only while they tr
 it was discovered, so early coverage and sampling bias can be measured.
 
 ### 22. Reliable collection cadence on GitHub's free scheduler
+*Superseded by #24: real run history showed GitHub delivered only 11 of ~144 hourly attempts.*
 The first days of real data showed scheduled runs about 9 hours apart on a 4-hour cron, because GitHub delays or drops
 scheduled runs under load. Early coverage was the first amber metric (18%). The collector is now *attempted* hourly
 at minute 41, away from congested top-of-hour slots. A gate step that costs seconds skips the run unless the newest
@@ -139,3 +140,39 @@ with `target_age_hours` and `log_horizon_hours` as features. Day 7 is simply T =
 - **Monotonic constraints** on the horizon features guarantee predicted views never fall as time passes.
 - **Conformal calibration** is per age × horizon bucket. Day-7-only calibration left 24h ranges covering 40%; now each horizon
   covers about 80% (synthetic: ≤24h 80%, 24–72h 79%, >72h 80%).
+
+### 24. External collection trigger: GitHub's scheduler was the bottleneck, not the gate
+**Symptom.** On real data (Nov 29 – Dec 6 2026) `collection_gap_p90_hours` was 21.6 h against a 5 h target.
+
+**Diagnosis** from the workflow run history (Actions API), checked against each of the suspected causes:
+- **Scheduler drops: the cause.** From the hourly cron's first day (Nov 30 07:16 UTC) to Dec 6 07:41 there were about 144
+  `41 * * * *` slots and GitHub started **11** scheduled runs (92% dropped). They didn't start at minute 41 either:
+  start times were scattered (09:34, 07:14, 09:24, 16:23, …). Gaps between run starts were 12.0, 13.1, 21.7, 26.2, 21.6,
+  9.4, 7.1, 5.2, 10.0, 7.8 and 5.0 h (median 10 h, p90 21.7 h), which matches the scorecard.
+- **Due-check skips: none.** Every run that started logged `due=true`. The shortest observed age was 294 minutes,
+  so the 3.5 h gate never rejected a run. No run in the history was a skip.
+- **Job failures: none.** All 16 runs since Nov 29 ended `success`.
+- **Quota-budget early exits: not a cause of the gaps, but a coverage limit.** Since Dec 4 every run spends its full
+  1,500 units and logs `quota budget reached before all snapshots were taken` (14.5k of 19.7k tracked videos
+  snapshotted on Dec 6). The run still writes its snapshot file, so it doesn't create a gap. It does affect per-video
+  coverage, and it is a separate follow-up: channel upload checks can use the budget down to a 50-unit reserve.
+
+**Decision.** Decision #22 rejected an external trigger only because it needs a personal access token. The data shows
+GitHub's scheduler can't keep a 4 h cadence on this repo, so the trigger now comes from outside: an external cron runs
+`python -m cm.cadence dispatch` every 30 minutes. It reads the release's snapshot file names and calls `workflow_dispatch`
+(`force=false`) only when the newest is at least 3.75 h old and no collector run is queued or running.
+- **Cadence.** Gaps are measured from the snapshot file stamp (collection start), the same clock as the metric. Ticks every
+  30 minutes with a 3.75 h minimum give 4 h gaps. Queue delays under 15 minutes are absorbed, and a lost tick costs
+  30 minutes. A simulation in `tests/test_cadence.py` gives p90 ≤ 4.3 h, and ≤ 4.8 h with 20% of ticks lost. Replaying
+  GitHub's actual deliveries through the same rule reproduces the red metric.
+- **Actions minutes.** The due check runs on the cron host, so idle ticks cost nothing. A real run now takes 7–8 minutes,
+  because it is bounded by the 1,500-unit budget. The #22 estimate of ~500 minutes for real runs assumed 1–3 minute runs
+  and is out of date. 6 runs a day is about 1,450 minutes a month. Under the #22 design, 18 skip-minutes a day would
+  have pushed the total past 2,000 if GitHub had delivered every attempt.
+- **Backup.** The GitHub cron drops to every 3 hours (`41 */3 * * *`), as a fallback only. Even if every attempt fired
+  and skipped, it would cost at most 240 minutes a month.
+- **Host.** A Render cron job (Starter, about $1/month minimum) is recommended because the service already lives on
+  Render. A free Cloudflare Worker cron or any always-on machine works with the same command. The token is fine-grained,
+  scoped to this repo only, with Actions read/write and Contents read.
+- **Manual runs.** `workflow_dispatch` gains a `force` input that defaults to true, so runs started from the Actions tab
+  still always collect.

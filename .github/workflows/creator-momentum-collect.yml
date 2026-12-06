@@ -1,13 +1,20 @@
 name: creator-momentum / collect data
 
-# GitHub delays or drops scheduled runs under load (we observed ~9h gaps on a 4h cron).
-# So we *attempt* hourly and let a cheap gate decide: collect only if the newest snapshot
-# is at least MIN_GAP_HOURS old. Result: ~4h cadence even when some attempts are skipped,
-# while the YouTube quota stays bounded (<= ~7 real runs/day x 1,500 units).
+# GitHub's scheduler dropped ~92% of our hourly cron attempts (11 of ~144 fired, Nov 30 - Dec 6 2026),
+# so the cadence is driven by an external cron (every 30 min) that runs `python -m cm.cadence dispatch`
+# (README "Collection trigger"). It checks the data release itself and calls workflow_dispatch with
+# force=false only when the newest snapshot is >= MIN_GAP_HOURS old, so idle ticks cost no Actions minutes.
+# The schedule below is only a sparse backup in case the external cron stops; the gate makes extra
+# triggers harmless.
 on:
   schedule:
-    - cron: "41 * * * *"   # off the top of the hour, when GitHub's scheduler is least congested
-  workflow_dispatch:       # manual runs always collect
+    - cron: "41 */3 * * *"   # backup only; at most 8 attempts/day even if GitHub honoured all of them
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Collect even if the last snapshot is recent (the external trigger sends false)"
+        type: boolean
+        default: true
 
 permissions:
   contents: write   # upload/delete assets on the data release
@@ -17,7 +24,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  MIN_GAP_HOURS: "3.5"
+  MIN_GAP_HOURS: "3.75"
 
 jobs:
   collect:
@@ -30,21 +37,13 @@ jobs:
       YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@v4
       - name: Is a collection due?
         id: gate
-        working-directory: .
-        run: |
-          if [ "${{ github.event_name }}" != "schedule" ]; then echo "due=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          newest=$(gh release view creator-momentum-data --repo "${{ github.repository }}" --json assets \
-                   --jq '[.assets[] | select(.name | startswith("snapshots-")) | .createdAt] | max // empty' 2>/dev/null || true)
-          if [ -z "$newest" ]; then echo "due=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          age_h=$(( ( $(date -u +%s) - $(date -u -d "$newest" +%s) ) / 60 ))
-          due=$(awk -v m="$age_h" -v g="$MIN_GAP_HOURS" 'BEGIN { print (m >= g * 60) ? "true" : "false" }')
-          echo "Newest snapshot ${newest} (${age_h} min ago); due=${due}"
-          echo "due=${due}" >> "$GITHUB_OUTPUT"
-          echo "Collection due: ${due} (last snapshot ${age_h} min ago, minimum gap ${MIN_GAP_HOURS}h)" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/checkout@v4
-        if: steps.gate.outputs.due == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+        run: python3 -m cm.cadence gate --force "$FORCE"
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.due == 'true'
         with:
