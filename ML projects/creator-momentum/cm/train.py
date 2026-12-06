@@ -29,7 +29,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import joblib
@@ -326,7 +326,7 @@ def backtest(pairs: pd.DataFrame, day7: pd.DataFrame | None, n_trees: int, folds
         if len(te_ids) < 20:
             continue
         cut = order.iloc[int(n * f)]
-        tr = pairs[(pairs["target_observed_at"] < cut) & ~pairs["video_id"].isin(te_ids)]
+        tr = pairs[(pairs["target_observed_at"] < fit_cutoff(cut)) & ~pairs["video_id"].isin(te_ids)]
         te = target[target["video_id"].isin(te_ids)]
         if tr["video_id"].nunique() < 50:
             continue
@@ -359,7 +359,7 @@ def release_gate(challenger: dict, champion: dict | None, validation: dict, data
     ]
     if champion is None:
         checks.append({"name": "no_regression_vs_champion", "passed": True,
-                       "detail": "no real-data champion to compare against"})
+                       "detail": "no deployed model to compare against"})
         return checks
     checks.append({"name": "no_regression_vs_champion",
                    "passed": challenger["mae_log_growth_model"] <= champion["mae_log_growth_model"] + 1e-9,
@@ -420,6 +420,13 @@ MIN_CALIB_ROWS = 200
 MIN_DAY7_TEST_VIDEOS = 100
 
 
+def fit_cutoff(t_held_out: pd.Timestamp) -> pd.Timestamp:
+    """Latest observation time a training target may have, given the first held-out video's publish time.
+    Held-out videos are excluded by id; the embargo bounds how far training data may run past them in
+    calendar time (see config.FIT_EMBARGO_HOURS)."""
+    return t_held_out + timedelta(hours=config.FIT_EMBARGO_HOURS)
+
+
 def _ids_by_time(frame: pd.DataFrame, fractions=SPLIT) -> list[set]:
     order = frame.groupby("video_id")["published_at"].first().sort_values()
     cuts = np.cumsum([int(len(order) * f) for f in fractions[:-1]])
@@ -446,18 +453,27 @@ def train(videos: pd.DataFrame, snapshots: pd.DataFrame, data_source: str, out_d
         prev = json.loads((out_dir / "metadata.json").read_text())
         if prev.get("data_source") == "real" and synthetic_run and not force:
             return {"promoted": False, "reason": "refusing to replace a real-data model with a synthetic one"}
-        if prev.get("data_source") == "real":
+        # A real-data challenger must beat whatever is deployed on the same held-out real videos,
+        # including the synthetic bootstrap model (which can be worse than the baseline on real data).
+        if prev.get("data_source") == "real" or not synthetic_run:
             try:
                 champion_model = MomentumModel.load(out_dir)
             except Exception as exc:  # noqa: BLE001
                 log.warning("champion could not be loaded (%s); comparing against baseline only", exc)
 
     mode = "day7" if n_day7 >= (200 if synthetic_run else config.MIN_LABELLED_VIDEOS) else "shadow"
+    fit_pairs = None
     if mode == "day7":
         (fit_ids, cal_ids, test_ids), order = _ids_by_time(day7)
         t_cal = order[order.index.isin(cal_ids)].min()
         held_out = cal_ids | test_ids
-        fit_pairs = pairs[(pairs["target_observed_at"] < t_cal) & ~pairs["video_id"].isin(held_out)]
+        fit_pairs = pairs[(pairs["target_observed_at"] < fit_cutoff(t_cal)) & ~pairs["video_id"].isin(held_out)]
+        min_fit = 50 if synthetic_run else config.MIN_FIT_VIDEOS
+        if fit_pairs["video_id"].nunique() < min_fit:
+            log.warning("day-7 fit set has %d videos before the embargo (need %d); training in shadow mode",
+                        fit_pairs["video_id"].nunique(), min_fit)
+            mode, fit_pairs = "shadow", None
+    if mode == "day7":
         stop_rows = day7[day7["video_id"].isin(cal_ids)]
         cal_pairs = pairs[pairs["video_id"].isin(cal_ids)]
         if len(stop_rows) < MIN_CALIB_ROWS:
@@ -514,7 +530,11 @@ def train(videos: pd.DataFrame, snapshots: pd.DataFrame, data_source: str, out_d
         "data": data_summary,
         "train_window": [str(pairs["published_at"].min()), str(pairs["published_at"].max())],
         "metrics": metrics,
-        "champion_metrics": {k: champion_metrics[k] for k in ("mae_log_growth_model", "coverage_80pct_interval")}
+        "champion_metrics": {**{k: champion_metrics[k] for k in
+                                ("mae_log_growth_model", "improvement_vs_baseline", "coverage_80pct_interval",
+                                 "median_ape_day7_views", "spearman_day7_views", "product")},
+                             "version": champion_model.metadata.get("version"),
+                             "data_source": champion_model.metadata.get("data_source")}
                             if champion_metrics else None,
         "gate": gate,
         "validation": validation,

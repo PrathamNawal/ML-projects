@@ -217,3 +217,54 @@ def test_training_survives_features_that_are_entirely_missing(tmp_path, monkeypa
     assert result["mode"] == "shadow" and result["metrics"]["horizons"]["pairs"] > 0
     meta = json.loads((tmp_path / "cand" / "metadata.json").read_text())
     assert "log_channel_recent_median" in meta["features_unavailable_in_training"]
+
+
+def _short_history(seed: int = 41):
+    """Real-data shape after ~a week of collection: every video that has reached day 7 was published
+    before the collector started, so all training targets are observed after the held-out videos'
+    publish times."""
+    videos, snaps = synthetic.generate(n_channels=200, n_videos=2500, seed=seed)
+    obs = pd.to_datetime(snaps["observed_at"], utc=True)
+    start = obs.max() - timedelta(days=9)
+    return videos, snaps[obs >= start]
+
+
+def test_day7_training_works_with_a_short_collection_history(tmp_path, monkeypatch):
+    from cm import config
+    monkeypatch.setattr(config, "MIN_LABELLED_VIDEOS", 200)
+    monkeypatch.setattr(config, "MIN_FIT_VIDEOS", 50)
+    monkeypatch.setattr("cm.train.MIN_DAY7_TEST_VIDEOS", 30)       # small sample; real minimum is 100
+    videos, snaps = _short_history()
+    result = train(videos, snaps, "real", tmp_path / "current", candidate_dir=tmp_path / "cand")
+    assert result["mode"] == "day7", result.get("reason")             # used to crash on an empty fit set
+    assert result["metrics"]["improvement_vs_baseline"] > 0           # mechanics; small sample
+    assert result["metrics"]["backtest"]["folds"]                    # backtest folds are no longer empty
+
+
+def test_day7_falls_back_to_shadow_when_the_embargoed_fit_set_is_too_small(tmp_path, monkeypatch):
+    from cm import config
+    monkeypatch.setattr(config, "MIN_LABELLED_VIDEOS", 200)
+    monkeypatch.setattr(config, "FIT_EMBARGO_HOURS", 0.0)           # the old publish-time cutoff
+    videos, snaps = _short_history()
+    result = train(videos, snaps, "real", tmp_path / "current", candidate_dir=tmp_path / "cand")
+    assert result["mode"] == "shadow" and result["promoted"] is False
+    assert not (tmp_path / "current").exists()
+
+
+def test_real_challenger_is_compared_with_a_deployed_synthetic_model(tmp_path, monkeypatch):
+    import shutil
+    from cm import config
+    monkeypatch.setattr(config, "MIN_LABELLED_VIDEOS", 200)
+    monkeypatch.setattr(config, "MIN_FIT_VIDEOS", 50)
+    monkeypatch.setattr("cm.train.MIN_DAY7_TEST_VIDEOS", 30)       # small sample; real minimum is 100
+    deployed = tmp_path / "current"
+    shutil.copytree("models/current", deployed)
+    meta_path = deployed / "metadata.json"                         # stand-in for the synthetic bootstrap model
+    meta_path.write_text(json.dumps({**json.loads(meta_path.read_text()), "data_source": "synthetic"}))
+    videos, snaps = _short_history()
+    result = train(videos, snaps, "real", deployed, candidate_dir=tmp_path / "cand")
+    names = {g["name"]: g for g in result["gate"]}
+    assert "vs champion" in names["no_regression_vs_champion"]["detail"]
+    assert "no_slice_regression" in names
+    meta = json.loads((tmp_path / "cand" / "metadata.json").read_text())
+    assert meta["champion_metrics"]["data_source"] == "synthetic"

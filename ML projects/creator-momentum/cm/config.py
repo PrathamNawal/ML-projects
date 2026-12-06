@@ -54,6 +54,13 @@ MIN_LABELLED_VIDEOS = int(os.environ.get("CM_MIN_LABELLED_VIDEOS", "1000"))
 MIN_PAIR_VIDEOS = int(os.environ.get("CM_MIN_PAIR_VIDEOS", "300"))
 TRAJECTORY_HOURS = (24.0, 48.0, 72.0, 120.0, 168.0)
 MIN_IMPROVEMENT_VS_BASELINE = 0.05  # median model must cut baseline MAE by >= 5%
+# Time embargo for evaluation. Training targets may be observed up to this many hours after the first
+# held-out video was published: the window in which that video is still being forecast (inputs are
+# 1-96h old). A cutoff at publish time alone leaves no training data while history is shorter than
+# about two weeks, because every labelled video was published before collection reached day 7.
+FIT_EMBARGO_HOURS = float(os.environ.get("CM_FIT_EMBARGO_HOURS", str(MAX_OBS_AGE_HOURS)))
+# Videos the fit set must contain before a day-7 model is trained at all.
+MIN_FIT_VIDEOS = int(os.environ.get("CM_MIN_FIT_VIDEOS", "500"))
 QUANTILES = (0.1, 0.5, 0.9)
 
 # Data storage: GitHub Release that holds rolling raw snapshots.
