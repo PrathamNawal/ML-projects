@@ -143,14 +143,39 @@ curl -s -X POST https://creator-momentum.onrender.com/predict \
 | Workflow | Schedule | Purpose | Est. Actions minutes / month |
 |---|---|---|---|
 | `creator-momentum / CI` | on push/PR | Tests + bundled model smoke test | ~3 per push |
-| `creator-momentum / collect data` | attempted hourly; collects when the last snapshot is ≥ 3.5h old (≈ every 4h) | Snapshots into the data release | ~1,200 (incl. ~700 for 1-minute skip checks) |
+| `creator-momentum / collect data` | triggered every 2h by cron-job.org (GitHub's hourly cron is a fallback); collects when the last snapshot is ≥ 3.75h old (≈ every 4h) | Snapshots into the data release | ~750 (~180 runs × ~3 min + ~180 one-minute skip checks) |
 | `creator-momentum / retrain` | daily 03:11 IST | Retrain, gate, commit model | ~150 |
 | `creator-momentum / monitor` | Mondays 09:53 IST | Live accuracy + drift report (artifact) | ~20 |
 
-The repo is private, so the free GitHub plan allows 2,000 Actions minutes a month; this budget uses about 1,400.
-YouTube quota: the collector caps itself at 1,500 units per run (~9,000/day of the free 10,000); it never uses
+The repo is private, so the free GitHub plan allows 2,000 Actions minutes a month; this budget uses about 1,000.
+YouTube quota: the collector caps itself at 1,500 units per run (at most ~6 runs a day, so ≤ ~9,600 of the free 10,000).
+Quota for snapshots of every tracked video is reserved first; checks of channels for new uploads use what is left and
+roll over to the next run. API calls run 8 at a time (`CM_COLLECT_WORKERS`). It never uses
 `search.list`. Tunables live in `cm/config.py` (env-overridable: `CM_MAX_CHANNELS`, `CM_RUN_QUOTA_BUDGET`,
 `CM_CHANNEL_CHECK_HOURS`, `CM_MIN_LABELLED_VIDEOS`).
+
+### Collection schedule
+
+GitHub's own scheduler is not reliable enough to drive collection on this repo: from Nov 30 to Dec 7 2026 it
+started 19 of ~190 hourly runs, so snapshots were 6–26 h apart. The collector is therefore triggered by an
+external cron, [cron-job.org](https://cron-job.org) (free), that calls GitHub's `workflow_dispatch` API every 2 hours.
+
+1. **Token.** GitHub → *Settings → Developer settings → Fine-grained tokens → Generate new token*. Repository access:
+   *Only select repositories* → `ML-projects`. Permissions: **Actions: Read and write** (nothing else). Pick an
+   expiry and set a reminder to rotate it.
+2. **Cron job.** In cron-job.org: *Create cronjob*.
+   - URL: `https://api.github.com/repos/PrathamNawal/ML-projects/actions/workflows/creator-momentum-collect.yml/dispatches`
+   - Schedule: every 2 hours (custom: minute `7`, every 2nd hour).
+   - *Advanced* → Request method **POST**; headers `Accept: application/vnd.github+json`,
+     `Authorization: Bearer <token>`, `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`.
+   - Request body: `{"ref":"master","inputs":{"scheduled":"true"}}`
+   - Treat HTTP **204** as success, and turn on failure notifications.
+3. **Check.** *Test run* in cron-job.org should return 204, and a `collect data` run appears in the Actions tab.
+   It collects only if the last snapshot is at least 3.75 h old; otherwise it exits in seconds.
+
+`scheduled: true` makes the dispatch go through the same minimum-gap gate as the cron, so extra or overlapping
+triggers never collect twice. A run started from the Actions tab without it always collects. Health shows up as
+`collection_gap_p90_hours` in the scorecard (target ≤ 5 h).
 
 **Manual runs:** every workflow has *Run workflow* in the Actions tab. `retrain` has a `force` switch to
 promote a model that fails the gate (use with care).

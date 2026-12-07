@@ -85,3 +85,71 @@ def test_collector_respects_budget(fake_client):
     client = fake_client()
     _, _, snaps, summary = collect_run(client, pd.DataFrame(), pd.DataFrame(), NOW, budget=3)
     assert summary["units_used"] <= 3
+
+
+class _StubClient:
+    """Counts units like YouTubeClient (thread-safe); every video exists, channels have no new uploads."""
+
+    def __init__(self, now, new_uploads=None):
+        import threading
+        self.units_used, self.now, self.new_uploads = 0, now, new_uploads or {}
+        self.requested: list[str] = []
+        self._lock = threading.Lock()
+
+    def _spend(self):
+        with self._lock:
+            self.units_used += 1
+
+    def most_popular(self, region, cat):
+        self._spend()
+        return []
+
+    def recent_upload_ids(self, cid):
+        self._spend()
+        return self.new_uploads.get(cid, [])
+
+    def videos(self, ids):
+        self._spend()
+        with self._lock:
+            self.requested.extend(ids)
+        return [{"id": v, "snippet": {"channelId": "UCnew" if v.startswith("new") else f"UC{int(v[1:]) % 40}",
+                                      "publishedAt": (self.now - timedelta(hours=2)).isoformat(), "title": "t",
+                                      "categoryId": "24", "liveBroadcastContent": "none"},
+                 "contentDetails": {"duration": "PT5M"}, "statistics": {"viewCount": "10"}} for v in ids]
+
+    def channels(self, ids):
+        self._spend()
+        return []
+
+
+def test_snapshots_of_tracked_videos_are_never_starved_by_channel_checks():
+    now = NOW
+    tracked = pd.DataFrame({"video_id": [f"v{i}" for i in range(400)], "channel_id": [f"UC{i % 40}" for i in range(400)],
+                            "published_at": [(now - timedelta(hours=1 + i % 150)).isoformat() for i in range(400)],
+                            "title": "t", "duration_sec": 300, "category_id": 24})
+    channels = pd.DataFrame({"channel_id": [f"UC{i}" for i in range(300)]})     # never checked: all due
+    new = {"UC0": [("new1", (now - timedelta(hours=2)).isoformat())]}
+    client = _StubClient(now, new)
+    budget = 60
+    _, _, snaps, summary = collect_run(client, tracked, channels, now, budget=budget)
+    assert summary["units_used"] <= budget
+    assert len(snaps) == 401                                         # every tracked video + the new upload
+    assert "new1" in client.requested[:50]                           # new uploads are in the first batch
+    assert summary["channel_checks_deferred"] > 0                    # channel checks took the cut instead
+    assert "quota budget reached before all snapshots were taken" not in summary["errors"]
+
+
+def test_parallel_collection_matches_sequential(monkeypatch):
+    from cm import config
+    now = NOW
+    tracked = pd.DataFrame({"video_id": [f"v{i}" for i in range(400)], "channel_id": [f"UC{i % 40}" for i in range(400)],
+                            "published_at": [(now - timedelta(hours=1 + i % 150)).isoformat() for i in range(400)],
+                            "title": "t", "duration_sec": 300, "category_id": 24})
+    channels = pd.DataFrame({"channel_id": [f"UC{i}" for i in range(120)]})
+    out = {}
+    for workers in (1, 8):
+        monkeypatch.setattr(config, "COLLECT_WORKERS", workers)
+        client = _StubClient(now, {"UC3": [("new9", (now - timedelta(hours=1)).isoformat())]})
+        _, ch, snaps, summary = collect_run(client, tracked, channels, now, budget=1000)
+        out[workers] = (sorted(snaps["video_id"]), ch["last_checked_at"].notna().sum(), summary["units_used"])
+    assert out[1] == out[8]

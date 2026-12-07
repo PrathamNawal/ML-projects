@@ -139,3 +139,19 @@ with `target_age_hours` and `log_horizon_hours` as features. Day 7 is simply T =
 - **Monotonic constraints** on the horizon features guarantee predicted views never fall as time passes.
 - **Conformal calibration** is per age × horizon bucket. Day-7-only calibration left 24h ranges covering 40%; now each horizon
   covers about 80% (synthetic: ≤24h 80%, 24–72h 79%, >72h 80%).
+
+### 24. External trigger for collection, and snapshots before channel checks
+Supersedes the scheduling half of #22. One week later the hourly cron had not fixed the gaps
+(`collection_gap_p90_hours` 21.6 h). Run history showed the cause: GitHub started only 19 of ~190 scheduled runs, and every
+run that did start collected, so the gate never skipped anything. No change inside the workflow can fix a cron that does not fire.
+- **Trigger:** cron-job.org calls `workflow_dispatch` every 2 hours with `scheduled: true`, which goes through the same
+  minimum-gap gate (now 3.75 h, to cap real runs at about 6 a day). The GitHub cron stays as a fallback. Alternatives were
+  a Render cron job (about $1/month) and a Cloudflare Worker (free, but a deployment to maintain). Supabase `pg_cron`
+  was ruled out because free projects pause after a week without API traffic, and this one had paused.
+  Cost: a fine-grained token with Actions read/write on this repository only, held by cron-job.org.
+- **Quota priority:** runs also hit the 1,500-unit budget before snapshotting every tracked video (64–94% covered), because
+  channel checks could spend everything but a 50-unit reserve and new uploads were snapshotted last. Now quota for
+  snapshotting every tracked video, every new upload found and their channels' stats is reserved before any channel check;
+  checks that do not fit roll over to the next run, most overdue first. New uploads are snapshotted first.
+- **Parallel calls:** the run took about 7.5 minutes for 1,500 sequential calls (0.3 s each). Eight parallel workers bring
+  it to about 1–2 minutes, so a reliable 4-hour cadence costs about 750 Actions minutes a month instead of about 1,700.

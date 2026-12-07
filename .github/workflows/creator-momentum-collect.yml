@@ -1,13 +1,20 @@
 name: creator-momentum / collect data
 
-# GitHub delays or drops scheduled runs under load (we observed ~9h gaps on a 4h cron).
-# So we *attempt* hourly and let a cheap gate decide: collect only if the newest snapshot
-# is at least MIN_GAP_HOURS old. Result: ~4h cadence even when some attempts are skipped,
-# while the YouTube quota stays bounded (<= ~7 real runs/day x 1,500 units).
+# GitHub's scheduler is not reliable enough to drive collection: between Nov 30 and Dec 7 2026 it
+# started 19 of ~190 hourly runs, so snapshots were 6-26h apart. The primary trigger is therefore an
+# external cron (cron-job.org) that calls workflow_dispatch every 2 hours with scheduled=true; the
+# hourly GitHub cron stays as a fallback. Both go through a cheap gate: collect only if the newest
+# snapshot is at least MIN_GAP_HOURS old. Result: ~4h cadence, and at most ~6 real runs a day
+# x 1,500 units, inside the 10,000-unit daily YouTube quota. Setup: README "Collection schedule".
 on:
   schedule:
-    - cron: "41 * * * *"   # off the top of the hour, when GitHub's scheduler is least congested
-  workflow_dispatch:       # manual runs always collect
+    - cron: "41 * * * *"   # fallback only; off the top of the hour, when GitHub's scheduler is least congested
+  workflow_dispatch:
+    inputs:
+      scheduled:
+        description: "Apply the minimum-gap gate (the external scheduler sets this). Manual runs leave it off and always collect."
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # upload/delete assets on the data release
@@ -17,7 +24,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  MIN_GAP_HOURS: "3.5"
+  MIN_GAP_HOURS: "3.75"   # with 2-hourly triggers this gives a ~4h cadence and caps runs at 6.4/day
 
 jobs:
   collect:
@@ -34,7 +41,9 @@ jobs:
         id: gate
         working-directory: .
         run: |
-          if [ "${{ github.event_name }}" != "schedule" ]; then echo "due=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ format('{0}', inputs.scheduled) }}" != "true" ]; then
+            echo "due=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           newest=$(gh release view creator-momentum-data --repo "${{ github.repository }}" --json assets \
                    --jq '[.assets[] | select(.name | startswith("snapshots-")) | .createdAt] | max // empty' 2>/dev/null || true)
           if [ -z "$newest" ]; then echo "due=true" >> "$GITHUB_OUTPUT"; exit 0; fi

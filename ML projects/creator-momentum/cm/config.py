@@ -46,6 +46,9 @@ CHANNEL_CHECK_INTERVAL_HOURS = float(os.environ.get("CM_CHANNEL_CHECK_HOURS", "1
 ACTIVE_CHANNEL_CHECK_HOURS = float(os.environ.get("CM_ACTIVE_CHANNEL_CHECK_HOURS", "4"))  # uploaded <= 3 days ago
 DORMANT_CHANNEL_CHECK_HOURS = float(os.environ.get("CM_DORMANT_CHANNEL_CHECK_HOURS", "24"))  # no upload in 14 days
 RUN_QUOTA_BUDGET = int(os.environ.get("CM_RUN_QUOTA_BUDGET", "1500"))
+# Parallel API calls per collector run. Sequential calls took ~7.5 min per run (0.3 s each), which a
+# 4-hourly cadence cannot afford within the free GitHub Actions minutes.
+COLLECT_WORKERS = int(os.environ.get("CM_COLLECT_WORKERS", "8"))
 
 # Training gates.
 # Day-7 labelled videos needed before a real-data model can be evaluated at day 7 and released.

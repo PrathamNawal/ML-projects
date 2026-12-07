@@ -20,8 +20,10 @@ import json
 import logging
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any, Callable
 
 import pandas as pd
 
@@ -48,6 +50,47 @@ log = logging.getLogger("cm.collect")
 
 class BudgetExhausted(Exception):
     pass
+
+
+UPLOADS_PER_CHECK = 10  # recent_upload_ids default max_results
+CHECK_BATCH = 50        # channel checks issued in parallel per step
+
+
+def _record_uploads(cid: str, uploads: list[tuple[str, str]], chan: pd.DataFrame, vids: pd.DataFrame,
+                    now: datetime) -> list[str]:
+    """Mark a channel as checked and return its uploads that are new and young enough to track."""
+    chan.loc[cid, "last_checked_at"] = _iso(now)
+    published_times = [parse_time(p) for _, p in uploads if p]
+    if published_times:
+        chan.loc[cid, "last_upload_at"] = _iso(max(published_times))
+    new = []
+    for vid, published in uploads:
+        if vid in vids.index or not published:
+            continue
+        age = (now - parse_time(published)).total_seconds() / 3600
+        if 0 <= age < config.MAX_OBS_AGE_HOURS:
+            new.append(vid)
+    return new
+
+
+def calls_for(n_items: int, batch: int = 50) -> int:
+    """API calls (1 unit each) needed to fetch n_items in batches of 50."""
+    return -(-max(n_items, 0) // batch)
+
+
+def fan_out(fn: Callable[[Any], Any], args: list, workers: int | None = None) -> list[tuple[Any, Any]]:
+    """Run independent API calls in parallel. Returns (arg, result) in input order; a YouTubeError is
+    returned as the result instead of raised, so one failed call does not lose the others."""
+    def call(arg):
+        try:
+            return arg, fn(arg)
+        except YouTubeError as exc:
+            return arg, exc
+    workers = workers or config.COLLECT_WORKERS
+    if workers <= 1 or len(args) <= 1:
+        return [call(a) for a in args]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(call, args))
 
 
 def _iso(ts: datetime) -> str:
@@ -97,6 +140,16 @@ def run(client: YouTubeClient, videos: pd.DataFrame, channels: pd.DataFrame, now
         chan = chan.loc[activity.sort_values(ascending=False, na_position="last").index[: config.MAX_CHANNELS]]
 
     # 2. Uploads of due channels -----------------------------------------------
+    # Snapshots of tracked videos are what produce training labels, so their quota is reserved first:
+    # channel checks may only spend what is left after snapshotting every tracked video, every new
+    # upload found so far (plus room for the ones the next check may add) and refreshing channel stats.
+    published_ts = pd.to_datetime(vids["published_at"], utc=True, errors="coerce")
+    active = vids.index[(now - published_ts) < timedelta(hours=config.TRACK_UNTIL_HOURS)].tolist()
+    active_channels = vids.loc[active, "channel_id"].nunique() if active else 0
+
+    def snapshot_reserve(n_new: int) -> int:
+        return calls_for(len(active) + n_new) + calls_for(active_channels + n_new)
+
     last = pd.to_datetime(chan["last_checked_at"], utc=True, errors="coerce")
     last_upload = pd.to_datetime(chan["last_upload_at"], utc=True, errors="coerce")
     overdue = {}
@@ -109,38 +162,38 @@ def run(client: YouTubeClient, videos: pd.DataFrame, channels: pd.DataFrame, now
             overdue[cid] = (now - checked) / interval
     due = sorted(overdue, key=overdue.get, reverse=True)
     new_ids: list[str] = []
-    for cid in due:
-        if not spend_ok(50):  # keep headroom for snapshots
+    pos = 0
+    while pos < len(due):
+        # Largest batch whose checks, plus snapshots of everything they could add, still fit the budget.
+        k = min(CHECK_BATCH, len(due) - pos)
+        while k > 0 and not spend_ok(k + snapshot_reserve(len(new_ids) + UPLOADS_PER_CHECK * k)):
+            k -= 1
+        if k == 0:
+            summary["channel_checks_deferred"] = len(due) - pos
             break
-        try:
-            uploads = client.recent_upload_ids(cid)
-        except YouTubeError as exc:
-            summary["errors"].append(str(exc)[:160])
-            uploads = []
-        chan.loc[cid, "last_checked_at"] = _iso(now)
-        published_times = [parse_time(p) for _, p in uploads if p]
-        if published_times:
-            chan.loc[cid, "last_upload_at"] = _iso(max(published_times))
-        for vid, published in uploads:
-            if vid in vids.index or not published:
-                continue
-            age = (now - parse_time(published)).total_seconds() / 3600
-            if 0 <= age < config.MAX_OBS_AGE_HOURS:
-                new_ids.append(vid)
+        batch, pos = due[pos:pos + k], pos + k
+        for cid, uploads in fan_out(client.recent_upload_ids, batch):
+            if isinstance(uploads, YouTubeError):
+                summary["errors"].append(str(uploads)[:160])
+                uploads = []
+            new_ids += _record_uploads(cid, uploads, chan, vids, now)
 
     # 3. Snapshots ----------------------------------------------------------------
-    published = pd.to_datetime(vids["published_at"], utc=True, errors="coerce")
-    active = vids.index[(now - published) < timedelta(hours=config.TRACK_UNTIL_HOURS)].tolist()
-    targets = list(dict.fromkeys(active + new_ids))
+    # 3. Snapshots ----------------------------------------------------------------
+    # New uploads first: their first observation is the earliest one we will ever get, and a new upload
+    # that misses this run is never added. Then tracked videos, oldest first (closest to their day-7 label).
+    targets = list(dict.fromkeys(new_ids + sorted(active, key=lambda v: published_ts[v])))
+    batches = [targets[i:i + 50] for i in range(0, len(targets), 50)]
+    affordable = max(budget - client.units_used, 0)
+    if affordable < len(batches):
+        summary["errors"].append("quota budget reached before all snapshots were taken")
+        batches = batches[:affordable]
     items: list[dict] = []
-    for i in range(0, len(targets), 50):
-        if not spend_ok():
-            summary["errors"].append("quota budget reached before all snapshots were taken")
-            break
-        try:
-            items.extend(client.videos(targets[i:i + 50]))
-        except YouTubeError as exc:
-            summary["errors"].append(str(exc)[:160])
+    for _, result in fan_out(client.videos, batches):
+        if isinstance(result, YouTubeError):
+            summary["errors"].append(str(result)[:160])
+        else:
+            items.extend(result)
 
     for item in items:
         rec = video_record(item)
