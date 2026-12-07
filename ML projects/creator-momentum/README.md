@@ -1,8 +1,46 @@
-# Creator Momentum — YouTube India view forecaster
+# Creator Momentum — spot YouTube breakouts in hours, not days
 
-Forecasts how many views a YouTube video will have **7 days after publishing**, and whether that is a
-**breakout** for its channel. Built for creator-economy PMs and analysts who want to spot momentum
-early, directly from Claude.
+![Creator Momentum MCP App: a day-7 forecast card for one video, then the ranked list of rising videos](docs/media/demo.gif)
+
+*The MCP App rendering live tool output from 7 Dec 2026 (real-data model), replayed in a minimal MCP host ([how it was made](docs/media/demo-src/)).*
+
+**User:** creator-economy PMs, analysts and agencies deciding where to put attention or spend on Indian YouTube.
+**Problem:** by the time a video is visibly trending, the opportunity has passed. A raw view count also can't tell
+you whether 12k views at hour 10 is a hit *for that channel*.
+**Product:** a day-7 view forecast with an 80% range and a channel-relative breakout score, available inside Claude
+(an MCP App with forecast cards and ranked lists) and over REST.
+
+### What shipped (Nov 28 – Dec 7, 2026)
+- **A live product with nightly retraining behind a release gate.** A new model ships only if it beats a baseline
+  *and* the deployed model, overall and in every segment, on the same held-out videos.
+- **Retired the launch model on evidence.** The first model was trained on simulated data so the product could ship
+  before real data existed. On real videos it was worse than a lookup table (−5% vs baseline; its 80% range caught
+  52% of outcomes). The real-data model that replaced it, on 600 held-out videos:
+
+  | | Real-data model | Retired launch model |
+  |---|---|---|
+  | Error on day-7 views (MAE, log growth) | **0.258** | 0.317 |
+  | vs simple baseline | **+14.5%** (90% CI 12.3–16.8%) | −5.0% |
+  | Real outcomes inside the 80% range | **75%** | 52% |
+  | Breakout precision | **95%** | 88% |
+
+  I shipped the more conservative of two candidates. Without a leakage guard the same data scored +20%, but part
+  of that gain could not be trusted ([decision 25](docs/DECISIONS.md#25-ship-the-conservative-model-and-gate-against-whatever-is-deployed)).
+- **Let the scorecard pick the next investment.** The success-metric scorecard flagged data collection, not the
+  model, as the bottleneck (runs every ~8 h against a 4 h target). Root cause: GitHub ran 19 of ~190 scheduled
+  jobs, and runs were cut short by API quota. Fixed with an external trigger, snapshot-first quota and parallel calls
+  ([decision 24](docs/DECISIONS.md#24-external-trigger-for-collection-and-snapshots-before-channel-checks)).
+
+**My role:** I set the product direction, users and success metrics, defined the release criteria, made the
+ship/no-ship and trade-off calls, and reviewed every change before it merged. Implementation was done with
+Claude Code as the engineering agent.
+
+**Read next:** [Top 5 product decisions](docs/DECISIONS.md#top-5-product-decisions) ·
+[Success metrics](docs/SUCCESS_METRICS.md) · [Model card](docs/MODEL_CARD.md) · [Try it in Claude](docs/USER_GUIDE.md)
+
+---
+
+## At a glance
 
 | | |
 |---|---|
@@ -11,7 +49,7 @@ early, directly from Claude.
 | **Model** | Quantile gradient boosting on log view growth — see the [Model Card](docs/MODEL_CARD.md) |
 | **Design decisions** | [docs/DECISIONS.md](docs/DECISIONS.md) |
 | **Success metrics** | [docs/SUCCESS_METRICS.md](docs/SUCCESS_METRICS.md): foundation scorecard and when to invest |
-| **Status** | Deployed. Serving a **real-data model** (version `20261206-064644`) trained on 8 days of collected YouTube India data; the daily retrain replaces it only through the release gate. |
+| **Status** | Deployed. Serving a **real-data model** (version `20261206-065903`) trained on 8 days of collected YouTube India data; the daily retrain replaces it only through the release gate. |
 
 ---
 
