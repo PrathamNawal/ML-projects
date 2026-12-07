@@ -263,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if not os.environ.get("YOUTUBE_API_KEY"):
-        print("YOUTUBE_API_KEY is not set; collector skipped. See README 'Adding the YouTube API key'.")
+        print("YOUTUBE_API_KEY is not set; collector skipped. See docs/OPERATIONS.md 'Go-live checklist'.")
         return 0
     now = datetime.now(timezone.utc).replace(microsecond=0)
     if not args.no_sync:

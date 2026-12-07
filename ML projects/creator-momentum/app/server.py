@@ -237,7 +237,7 @@ HISTORY_FIELDS = ["id", "created_at", "tool", "video_id", "title", "channel", "c
 def svc_history(days: int = 30, video: str | None = None, limit: int = 200, include_tests: bool = False) -> dict:
     if STORE is None:
         raise ValueError("Prediction history is not configured on this server (SUPABASE_URL, SUPABASE_KEY, "
-                         "CM_DB_TOKEN). See README 'Prediction history'.")
+                         "CM_DB_TOKEN). See docs/OPERATIONS.md 'Prediction history'.")
     video_id = yt.extract_video_id(video) if video else None
     if video and not video_id:
         raise ValueError("Could not find a YouTube video ID in that input.")
