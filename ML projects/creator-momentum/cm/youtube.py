@@ -7,6 +7,7 @@ Quota costs (free quota = 10,000 units/day): every call used here costs 1 unit.
 from __future__ import annotations
 
 import os
+import threading
 import re
 from datetime import datetime, timezone
 from typing import Any, Iterable
@@ -65,6 +66,7 @@ class YouTubeClient:
                 "YOUTUBE_API_KEY is not configured. See the README section 'Adding the YouTube API key'."
             )
         self.units_used = 0
+        self._units_lock = threading.Lock()  # calls may run in parallel (cm.collect)
         self._http = httpx.Client(base_url=API_BASE, timeout=timeout, transport=transport)
 
     def close(self) -> None:
@@ -72,8 +74,9 @@ class YouTubeClient:
 
     def _get(self, path: str, **params: Any) -> dict:
         params["key"] = self.api_key
+        with self._units_lock:  # count before the call so parallel callers never overshoot a budget
+            self.units_used += 1
         response = self._http.get(path, params=params)
-        self.units_used += 1
         if response.status_code != 200:
             try:
                 err = response.json()["error"]
