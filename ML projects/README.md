@@ -18,4 +18,4 @@ deployment and monitoring without reinventing the plumbing. All components are f
 | Project | What it does | Status |
 |---|---|---|
 | [creator-momentum](creator-momentum/) | Forecasts day-7 YouTube views for Indian videos and flags breakouts; usable from Claude via MCP | Deployed (real-data model) |
-| [California House Prediction](California%20House%20Prediction/) | Exploratory notebook: California housing price regression | Notebook only |
+| [California House Prediction](California%20House%20Prediction/) | Early exploratory notebook: California housing price regression | Learning exercise, kept for reference |

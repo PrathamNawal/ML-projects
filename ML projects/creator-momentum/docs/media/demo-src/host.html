@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Creator Momentum demo</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --text:#1b1f24; --muted:#5f6b7a; --accent:#2f6fde; --border:#e3e6ea; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--border);
+           padding:12px 20px; display:flex; justify-content:space-between; align-items:center; }
+  header b { font-size:16px; }
+  header span { color:var(--muted); font-size:12.5px; }
+  #feed { max-width:820px; margin:0 auto; padding:20px 20px 260px; }
+  .msg { display:flex; justify-content:flex-end; margin:18px 0 10px; }
+  .bubble { background:var(--accent); color:#fff; padding:10px 14px; border-radius:16px 16px 4px 16px;
+            max-width:80%; min-height:1.45em; white-space:pre-wrap; }
+  .caret { display:inline-block; width:2px; height:1em; background:#fff; vertical-align:-2px; margin-left:1px;
+           animation: blink .8s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+  .tool { color:var(--muted); font-size:12.5px; margin:6px 2px; display:flex; gap:8px; align-items:center; }
+  .tool code { background:#e9edf3; color:#33445a; padding:2px 7px; border-radius:6px; font-size:12px; }
+  .spin { width:12px; height:12px; border:2px solid #c5ccd6; border-top-color:var(--accent); border-radius:50%;
+          animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .app { background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden;
+         box-shadow:0 1px 3px rgba(0,0,0,.05); opacity:0; transform:translateY(8px); transition:all .45s ease; }
+  .app.show { opacity:1; transform:none; }
+  iframe { width:100%; border:0; display:block; height:120px; }
+</style>
+</head>
+<body>
+<header><b>Creator Momentum · MCP App</b><span>Live tool output · model 20261206-065903 (real data) · 7 Dec 2026</span></header>
+<div id="feed"></div>
+<script>
+(async function () {
+  const data = await (await fetch("data.json")).json();
+  const feed = document.getElementById("feed");
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const frames = new Map();   // contentWindow -> {iframe, result}
+
+  window.addEventListener("message", (e) => {
+    const m = e.data, f = frames.get(e.source);
+    if (!m || m.jsonrpc !== "2.0" || !f) return;
+    if (m.method === "ui/initialize") {
+      e.source.postMessage({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: m.params.protocolVersion,
+        hostInfo: { name: "demo-host", version: "1" }, hostCapabilities: {}, hostContext: { theme: "light" } } }, "*");
+    } else if (m.method === "ui/notifications/initialized") {
+      e.source.postMessage({ jsonrpc: "2.0", method: "ui/notifications/tool-result",
+        params: { content: [{ type: "text", text: JSON.stringify(f.result) }] } }, "*");
+    } else if (m.method === "ui/notifications/size-changed") {
+      f.iframe.style.height = Math.ceil(m.params.height) + "px";
+    }
+  });
+
+  function scrollDown() { window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }); }
+
+  async function ask(text) {
+    const row = document.createElement("div"); row.className = "msg";
+    const b = document.createElement("div"); b.className = "bubble";
+    const caret = document.createElement("span"); caret.className = "caret";
+    b.appendChild(caret); row.appendChild(b); feed.appendChild(row); scrollDown();
+    for (const ch of text) { caret.before(ch); await sleep(32); }
+    await sleep(400); caret.remove();
+  }
+
+  async function tool(name, args, result) {
+    const t = document.createElement("div"); t.className = "tool";
+    t.innerHTML = '<div class="spin"></div>Calling <code>' + name + "(" + args + ")</code>";
+    feed.appendChild(t); scrollDown();
+    await sleep(1300);
+    t.querySelector(".spin").remove();
+    t.firstChild.textContent = "✓ ";
+    const card = document.createElement("div"); card.className = "app";
+    const iframe = document.createElement("iframe"); iframe.src = "app.html";
+    card.appendChild(iframe); feed.appendChild(card);
+    frames.set(iframe.contentWindow, { iframe, result });
+    await sleep(500); card.classList.add("show");
+    await sleep(600); scrollDown();
+    return card;
+  }
+
+  async function slowScrollTo(el, ms) {
+    const start = window.scrollY, end = el.getBoundingClientRect().bottom + window.scrollY - window.innerHeight + 30;
+    const t0 = performance.now();
+    while (true) {
+      const p = Math.min((performance.now() - t0) / ms, 1);
+      window.scrollTo(0, start + (end - start) * (p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2) / 2));
+      if (p >= 1) break; await sleep(16);
+    }
+  }
+
+  await sleep(800);
+  await ask("This chess broadcast went up ~17 hours ago with 2.9M views. Where will it be in a week, and is that a breakout for the channel?");
+  const c1 = await tool("predict_video", '"O3b_fufRV2Q"', data.forecast);
+  await sleep(1200); await slowScrollTo(c1, 2500);
+  await sleep(6500);
+  await ask("What's breaking out on YouTube India right now?");
+  const c2 = await tool("rising_videos", 'category="all", max_age_hours=48', data.rising);
+  await sleep(1500); await slowScrollTo(c2, 5000);
+  await sleep(4500);
+  document.title = "done";
+})();
+</script>
+</body>
+</html>

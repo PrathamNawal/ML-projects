@@ -2,6 +2,21 @@
 
 Short records of the calls made while building Creator Momentum, with the alternatives considered.
 
+## Top 5 product decisions
+
+| Decision | Options considered | Chosen | What it cost |
+|---|---|---|---|
+| **Who the data represents** ([#4](#4-unbiased-sampling-via-channels-not-trending-videos)) | Train on trending videos (cheap, readily available) · track every upload of discovered channels | Every upload, hits and flops | More API quota per useful example, and slower to build labels. Without it the model would learn that every video goes viral. |
+| **Ship before real data exists** ([#8](#8-bootstrap-with-simulated-data)) | Wait ~10 days for real labels · launch on a simulated-data model clearly marked as such | Launch, with a warning on every response | Users saw a model that later measured 5% *worse* than a lookup table on real videos. Retired as soon as the gate could prove a better one ([#25](#25-ship-the-conservative-model-and-gate-against-whatever-is-deployed)). |
+| **What "better" means before shipping** ([#19](#19-championchallenger-release-gate-with-segment-non-regression), [#25](#25-ship-the-conservative-model-and-gate-against-whatever-is-deployed)) | Beat a baseline · also beat the deployed model, overall and in every segment | Both, on the same held-out videos | Slower releases. Some retrains that beat the baseline will never ship. |
+| **Honest evaluation over a better headline** ([#25](#25-ship-the-conservative-model-and-gate-against-whatever-is-deployed)) | Ship the +20% candidate · ship the +14.5% candidate trained under a leakage guard | +14.5% | A smaller claimed gain in exchange for numbers that should hold up in production. |
+| **Where to invest next** ([#20](#20-success-metric-scorecard-with-an-investment-decision-rule), [#24](#24-external-trigger-for-collection-and-snapshots-before-channel-checks)) | Tune the model · follow a fixed scorecard rule: data first, then model | The rule | Thresholds are provisional until more history exists. Week 1 it pointed at collection (runs ~8 h apart vs 4 h), not the model. |
+
+All of it runs on free tiers (about 1,000 of 2,000 GitHub Actions minutes a month, and a 10,000-unit daily YouTube
+quota). That ceiling shaped decisions [#5](#5-data-store-assets-on-a-github-release), [#7](#7-quota-design-free-10000-unitsday) and [#24](#24-external-trigger-for-collection-and-snapshots-before-channel-checks).
+
+## Full log
+
 ### 1. Problem framing: forecast day-7 views from an early observation
 Pre-upload prediction has almost no signal; the first hours of views carry most of it. A creator-economy
 analyst also mostly evaluates *other people's* already-published videos. **Target:** log growth from now to
@@ -155,3 +170,16 @@ run that did start collected, so the gate never skipped anything. No change insi
   checks that do not fit roll over to the next run, most overdue first. New uploads are snapshotted first.
 - **Parallel calls:** the run took about 7.5 minutes for 1,500 sequential calls (0.3 s each). Eight parallel workers bring
   it to about 1–2 minutes, so a reliable 4-hour cadence costs about 750 Actions minutes a month instead of about 1,700.
+
+### 25. Ship the conservative model, and gate against whatever is deployed
+The first real-data release (2026-12-06). Two changes to the release rules came out of it.
+- **Leakage guard over a better headline.** With one week of history, a strict time split left no training data, and
+  dropping the time cutoff entirely scored +20.3% vs baseline. That candidate trained on view counts recorded after the
+  test videos were uploaded, so part of the gain could come from shared calendar effects rather than skill. Training
+  targets must now be observed within 96 h of the first held-out upload (`FIT_EMBARGO_HOURS`). The shipped model scores
+  +14.5% (90% CI 12.3–16.8%). The guard loosens on its own as the 30-day window fills.
+- **The champion is whatever is deployed.** The gate used to compare only against a real-data champion, so the
+  simulated launch model was never tested against real videos. Measured on the same 600 held-out videos, it was
+  5% worse than the baseline and its 80% range caught 52% of outcomes. Separately, 43 live forecasts it had made
+  were resolved against real day-7 views: 16% of outcomes fell inside its range, and the median error was 39%.
+  A real-data challenger must now beat the deployed model, whatever data that model came from.
