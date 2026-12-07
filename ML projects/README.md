@@ -11,7 +11,7 @@ deployment and monitoring without reinventing the plumbing. All components are f
 | Register | Promoted bundle committed to `models/current/` with `metadata.json` | git |
 | Serve | FastAPI REST + MCP server in one app, auto-deployed on commit | Render (free) |
 | Monitor | Scheduled live-accuracy + Evidently drift report; failing run = alert | GitHub Actions, Evidently |
-| Document | README (ops), USER_GUIDE, MODEL_CARD, DECISIONS | Markdown |
+| Document | README (product story), OPERATIONS, USER_GUIDE, MODEL_CARD, DECISIONS, SUCCESS_METRICS | Markdown |
 
 ## Projects
 

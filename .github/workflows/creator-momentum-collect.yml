@@ -5,7 +5,7 @@ name: creator-momentum / collect data
 # external cron (cron-job.org) that calls workflow_dispatch every 2 hours with scheduled=true; the
 # hourly GitHub cron stays as a fallback. Both go through a cheap gate: collect only if the newest
 # snapshot is at least MIN_GAP_HOURS old. Result: ~4h cadence, and at most ~6 real runs a day
-# x 1,500 units, inside the 10,000-unit daily YouTube quota. Setup: README "Collection schedule".
+# x 1,500 units, inside the 10,000-unit daily YouTube quota. Setup: docs/OPERATIONS.md "Collection schedule".
 on:
   schedule:
     - cron: "41 * * * *"   # fallback only; off the top of the hour, when GitHub's scheduler is least congested

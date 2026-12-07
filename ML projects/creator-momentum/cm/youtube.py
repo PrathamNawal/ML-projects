@@ -63,7 +63,7 @@ class YouTubeClient:
         self.api_key = api_key or os.environ.get("YOUTUBE_API_KEY")
         if not self.api_key:
             raise MissingAPIKey(
-                "YOUTUBE_API_KEY is not configured. See the README section 'Adding the YouTube API key'."
+                "YOUTUBE_API_KEY is not configured. See docs/OPERATIONS.md, 'Go-live checklist'."
             )
         self.units_used = 0
         self._units_lock = threading.Lock()  # calls may run in parallel (cm.collect)
