@@ -99,7 +99,7 @@ after 7 days the tool simply reports actual views.
 | `YOUTUBE_API_KEY is not configured` | Key not added to Render yet | README → Go-live checklist steps 1–3. `predict_from_stats` works meanwhile. |
 | Timeout on first call | Free server waking up | Retry after ~1 minute |
 | `quotaExceeded` | Daily YouTube quota (10,000 units) used up | Resets at midnight Pacific time (13:30 IST) |
-| `data_source: synthetic` in every answer | Real model not trained yet | Automatic once ~2,000 real videos reach day 7 |
+| `data_source: synthetic` in every answer | The bootstrap model is deployed (only before the first real release, or after a rollback) | Check `model_info`; the daily retrain releases a real model through the gate |
 | Connector shows no tools | Wrong URL/token | Re-copy `CM_ACCESS_TOKEN` from Render |
 | History says "not configured" | Supabase env vars missing on Render | README → Prediction history |
 | History rows stay "Waiting" | Video not yet 7 days old, or no YouTube key | Outcomes fill in automatically after day 7 once the key is set |

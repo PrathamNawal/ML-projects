@@ -16,8 +16,8 @@ individual creators' worth, or any automated decision with financial consequence
 - **Window:** rolling last 30 days (YouTube data-retention policy).
 - **Unit of training:** one row per (video, early observation 1–96 h old); at most 8 rows per video.
 - **Label:** log1p(views at 168 h) interpolated from the snapshots, minus log1p(views at observation).
-- **Bootstrap (v0):** until 2,000 real videos are labelled, the deployed model is trained on a simulator
-  (`cm/synthetic.py`). Its metrics describe the simulator, not YouTube.
+- **Bootstrap (v0, retired 2026-12-06):** before real data existed, the deployed model was trained on a simulator
+  (`cm/synthetic.py`). On real held-out videos it was 5% *worse* than the baseline and its 80% range covered only 52%.
 
 ## Features (shared train/serve code in `cm/features.py`)
 Age; current views, views/hour, like and comment rates; channel subscribers, lifetime average views per
@@ -36,7 +36,9 @@ video, with target sampling aligned to the 24/48/72/120/168h checkpoints. Day 7 
 - **Shadow mode:** until 1,000 videos have real day-7 labels, real-data models are trained and evaluated per horizon but not
   deployed. They are kept as the `candidate-model` artifact of the retrain workflow.
 - **Splits are by video and by time:** fit on the oldest 70% of videos, calibrate on the next 15%,
-  test on the newest 15%. No video appears in two splits.
+  test on the newest 15%. No video appears in two splits. Training targets must be observed within
+  96 h (`FIT_EMBARGO_HOURS`) of the first held-out upload. A cutoff at that upload's publish time alone left no
+  training data while history was shorter than about two weeks.
 - **Early stopping** grows trees in steps of 25 and stops when pinball loss on the calibration videos stops
   improving. It never uses random rows, which would leak the same video into both sides.
 - **Video weighting:** each video carries total weight 1, however many snapshots it contributed.
@@ -49,21 +51,27 @@ video, with target sampling aligned to the 24/48/72/120/168h checkpoints. Day 7 
 **Baseline it must beat:** median log-growth per (age bucket × Shorts flag). The full release gate is in
 [SUCCESS_METRICS.md](SUCCESS_METRICS.md).
 
-## Current metrics — bootstrap model (synthetic data)
-Version `20261130-075211`, 11,861 simulated videos, 208,077 training pairs.
+## Current metrics — first real-data model
+Version `20261206-064644`, trained 2026-12-06 on data collected 2026-11-29 → 2026-12-06: 19,640 videos after
+validation (0.2% dropped), 3,992 with day-7 labels. Fit: 17,790 snapshot pairs from 4,757 videos (embargoed window).
+Test: 600 videos published most recently among those labelled (549 with a day-7 product score).
 
-| Metric | Value |
-|---|---|
-| Day-7 MAE of log growth — improvement vs baseline | **16.7%** (90% CI 15.2%–18.2%) |
-| Rolling backtest (3 folds, day 7) | mean 17.1%, worst fold 16.9% |
-| Coverage of the 80% interval at day 7 | 79.7% |
-| By horizon: improvement / coverage | ≤24h 31.5% / 79.9% · 24–72h 20.6% / 79.4% · >72h 17.1% / 79.6% |
-| Median absolute % error of day-7 views (per video) | 10.5% |
-| Breakout top-decile precision | 83.7% |
-| Worst-segment error ratio | 1.061 |
+| Metric | Real-data model | Retired synthetic model (same test set) |
+|---|---|---|
+| Day-7 MAE of log growth | **0.258** | 0.317 |
+| Improvement vs baseline | **14.5%** (90% CI 12.3%–16.8%) | −5.0% |
+| Coverage of the 80% interval at day 7 | **74.9%** | 52.2% |
+| Median absolute % error of day-7 views | **14.0%** | 17.9% |
+| Breakout precision / recall | **94.9% / 81.4%** | 88.5% / 81.4% |
+| Top-decile precision | **87.0%** | 83.3% |
+| Rolling backtest (3 folds, day 7) | mean 21.3%, worst fold 11.6% | — |
+| By horizon: improvement / coverage | ≤24h 14.2% / 76.9% · 24–72h 18.0% / 75.1% · >72h 36.0% / 77.9% | — |
+| Worst-segment error ratio | 1.074 | — |
 
-These numbers are optimistic because the simulator is cleaner than reality. Expect real-data errors to be
-substantially higher; live metrics come from `model_info` and the weekly scorecard.
+Known limits of this first release: the test set covers about 6 hours of uploads (all labelled videos were published
+within 4 days), no test video was younger than 6 h when forecast, and coverage is just under the 75–85% target.
+Without the 96 h embargo the same data gives a 20.3% improvement; part of that gap may be leakage, so the
+conservative model ships. Expect the numbers to move as the 30-day window fills.
 
 ## Monitoring
 Weekly `cm/monitor.py` re-scores videos that reached day 7 in the last 14 days with the same evaluation used at

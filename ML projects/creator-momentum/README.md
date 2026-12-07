@@ -11,7 +11,7 @@ early, directly from Claude.
 | **Model** | Quantile gradient boosting on log view growth — see the [Model Card](docs/MODEL_CARD.md) |
 | **Design decisions** | [docs/DECISIONS.md](docs/DECISIONS.md) |
 | **Success metrics** | [docs/SUCCESS_METRICS.md](docs/SUCCESS_METRICS.md): foundation scorecard and when to invest |
-| **Status** | Deployed. Running a **bootstrap model trained on simulated data** until the YouTube API key is added and ~8 days of real data are collected (see [Go-live checklist](#go-live-checklist)). |
+| **Status** | Deployed. Serving a **real-data model** (version `20261206-064644`) trained on 8 days of collected YouTube India data; the daily retrain replaces it only through the release gate. |
 
 ---
 
@@ -32,7 +32,8 @@ prediction history automatically.
 
 Key outputs:
 - `predicted_views_day7` — median forecast, with `range_80pct` (80% prediction interval).
-- `breakout_score` — forecast ÷ the channel's lifetime average views per video.
+- `breakout_score` — forecast ÷ the channel's usual views: the median day-7 views of its recent uploads of the same
+  format when known (`channel_baseline=recent_median`), otherwise its lifetime average views per video.
   `≥3` breakout · `≥1.5` above usual · `0.67–1.5` typical · `<0.67` below usual.
 
 ---
@@ -60,9 +61,9 @@ flowchart LR
 |---|---|---|
 | **Collect** | Every 4h: read India's trending charts to discover channels, then track *all* new uploads of those channels (hits and flops) and snapshot views, likes and comments until each video is about 8 days old. Recently active channels are checked every 4h, others every 12h and dormant channels every 24h. Channels stay tracked by activity, not just while trending. Each video records when and how it was found. | `cm/collect.py` |
 | **Store** | Snapshots are parquet assets on the `creator-momentum-data` GitHub Release. Anything older than 30 days is deleted (YouTube API policy). | `cm/storage.py` |
-| **Train** | Daily, **multi-horizon**: from every pair of real snapshots of a video, learn growth from age *a* to any later age *T* (day 7 = 168h). A **shadow** model is trained, evaluated per horizon and kept as an artifact until 1,000 videos have day-7 labels; after that, day-7 mode releases through the gate. Each video is weighted 1 in total. Videos are split by time into fit 70%, calibrate 15% and test 15%. Three quantile models (10/50/90%) with early stopping on later videos and a conformal 80% interval. Evaluation uses a bootstrap CI, 3 rolling backtest folds, per-segment results and breakout precision. | `cm/dataset.py`, `cm/train.py` |
+| **Train** | Daily, **multi-horizon**: from every pair of real snapshots of a video, learn growth from age *a* to any later age *T* (day 7 = 168h). A **shadow** model is trained, evaluated per horizon and kept as an artifact until 1,000 videos have day-7 labels; after that, day-7 mode releases through the gate. Each video is weighted 1 in total. Videos are split by time into fit 70%, calibrate 15% and test 15%; training targets must be observed within 96h of the first held-out upload (`CM_FIT_EMBARGO_HOURS`), so calendar overlap with the test videos is bounded. Three quantile models (10/50/90%) with early stopping on later videos and a conformal 80% interval. Evaluation uses a bootstrap CI, 3 rolling backtest folds, per-segment results and breakout precision. | `cm/dataset.py`, `cm/train.py` |
 | **Validate** | Drop corrupted series (view-count reversals, frozen counters) and report the drop rate. | `cm/dataset.py` |
-| **Gate & register** | Release gate: beat the baseline by ≥5%, calibrated 80% range, data quality, and no regression against the deployed model overall or in any segment. Never replace a real-data model with a synthetic one. The promoted bundle (models, conformal offsets, channel baseline table, data fingerprint) is committed to `models/current/` and logged to MLflow. | `cm/train.py` |
+| **Gate & register** | Release gate: beat the baseline by ≥5%, calibrated 80% range, data quality, and no regression against the deployed model (whatever its data source) overall or in any segment, on the same held-out real videos. Never replace a real-data model with a synthetic one. The promoted bundle (models, conformal offsets, channel baseline table, data fingerprint) is committed to `models/current/` and logged to MLflow. | `cm/train.py` |
 | **Scorecard** | Data, model and release metrics with green/red thresholds and an investment recommendation, computed at every training and monitoring run. | `cm/scorecard.py` |
 | **Serve** | Render auto-deploys on commit. One FastAPI app serves REST and the MCP server; live video stats are fetched from YouTube per request (10-min cache). | `app/server.py`, `cm/model.py` |
 | **History** | Every forecast is saved to Supabase. When history is opened (or a video is forecast), predictions whose video passed day 7 get their real outcome from YouTube; late readings are converted to a day-7 estimate. | `cm/history.py`, `db/001_prediction_history.sql` |
@@ -87,9 +88,9 @@ Everything below is the only work left for a human; the code already handles eac
 | 5 | Point Render at `master` | Retrained models are committed to `master` (override with repo variable `CM_DEPLOY_BRANCH` if you deploy another branch) | Render → `creator-momentum` → *Settings → Build & Deploy → Branch* |
 | 6 | *(Optional)* DagsHub MLflow | Hosted experiment tracking UI | Create a DagsHub repo, then add secrets `MLFLOW_TRACKING_URI` (`https://dagshub.com/<user>/<repo>.mlflow`), `MLFLOW_TRACKING_USERNAME`, `MLFLOW_TRACKING_PASSWORD` (a DagsHub token). Without them, runs are kept as a workflow artifact `mlflow-local`. |
 
-After step 4 the collector runs every 4 hours. The first real model is trained automatically once
-**2,000 videos** have reached day 7 (typically 8–10 days after the key is added). Until then the
-service keeps the bootstrap model and every response says `data_source: synthetic`.
+All steps are done. The first real-data model was released on 2026-12-06 after about 8 days of collection
+(3,992 videos with day-7 labels; the threshold is 1,000). Before that, the service ran the bootstrap model and
+responses said `data_source: synthetic`.
 
 ---
 
