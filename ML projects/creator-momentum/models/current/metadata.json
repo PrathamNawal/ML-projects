@@ -1,258 +1,258 @@
 {
-  "version": "20261218-010503",
+  "version": "20261219-010519",
   "data_source": "real",
   "mode": "day7",
-  "trained_at": "2026-12-18T01:05:57+00:00",
-  "n_videos": 62630,
-  "n_rows": 324988,
+  "trained_at": "2026-12-19T01:06:52+00:00",
+  "n_videos": 68636,
+  "n_rows": 352453,
   "data": {
-    "day7_labelled_videos": 37534,
-    "pair_videos": 62630,
-    "pairs": 692792
+    "day7_labelled_videos": 41625,
+    "pair_videos": 68636,
+    "pairs": 771637
   },
   "train_window": [
     "2026-11-25 08:13:29+00:00",
-    "2026-12-17 12:43:31+00:00"
+    "2026-12-18 15:29:23+00:00"
   ],
   "metrics": {
     "horizons": {
-      "pairs": 74830,
-      "videos": 5631,
-      "mae_model": 0.1768,
-      "mae_baseline": 0.2257,
-      "coverage_80pct_interval": 0.8142,
+      "pairs": 86288,
+      "videos": 6245,
+      "mae_model": 0.1851,
+      "mae_baseline": 0.2325,
+      "coverage_80pct_interval": 0.7928,
       "by_horizon": {
         "<=24h": {
-          "pairs": 9760,
-          "mae_model": 0.1112,
-          "mae_baseline": 0.1345,
-          "improvement_vs_baseline": 0.1734,
-          "coverage_80pct_interval": 0.8277
+          "pairs": 10320,
+          "mae_model": 0.1214,
+          "mae_baseline": 0.1444,
+          "improvement_vs_baseline": 0.1596,
+          "coverage_80pct_interval": 0.8012
         },
         "24-72h": {
-          "pairs": 26524,
-          "mae_model": 0.1499,
-          "mae_baseline": 0.191,
-          "improvement_vs_baseline": 0.2154,
-          "coverage_80pct_interval": 0.8094
+          "pairs": 29777,
+          "mae_model": 0.1469,
+          "mae_baseline": 0.1852,
+          "improvement_vs_baseline": 0.2065,
+          "coverage_80pct_interval": 0.7915
         },
         ">72h": {
-          "pairs": 38546,
-          "mae_model": 0.2125,
-          "mae_baseline": 0.2733,
-          "improvement_vs_baseline": 0.2227,
-          "coverage_80pct_interval": 0.8142
+          "pairs": 46191,
+          "mae_model": 0.2252,
+          "mae_baseline": 0.2842,
+          "improvement_vs_baseline": 0.2076,
+          "coverage_80pct_interval": 0.7916
         }
       },
-      "improvement_vs_baseline": 0.2167,
-      "max_target_age_seen_hours": 196.8
+      "improvement_vs_baseline": 0.2039,
+      "max_target_age_seen_hours": 198.8
     },
-    "mae_log_growth_model": 0.1958,
-    "mae_log_growth_baseline": 0.2455,
-    "improvement_vs_baseline": 0.2024,
+    "mae_log_growth_model": 0.2046,
+    "mae_log_growth_baseline": 0.2546,
+    "improvement_vs_baseline": 0.1964,
     "improvement_ci90": [
-      0.1927,
-      0.2113
+      0.1876,
+      0.2065
     ],
-    "median_ape_day7_views": 0.1193,
-    "coverage_80pct_interval": 0.8099,
-    "spearman_day7_views": 0.9893,
-    "worst_slice_error_ratio": 1.277,
-    "test_rows": 32099,
-    "test_videos": 5631,
+    "median_ape_day7_views": 0.1258,
+    "coverage_80pct_interval": 0.7848,
+    "spearman_day7_views": 0.9888,
+    "worst_slice_error_ratio": 1.31,
+    "test_rows": 33530,
+    "test_videos": 6245,
     "slices": {
       "format=short": {
-        "videos": 4401,
-        "mae_model": 0.214,
-        "mae_baseline": 0.26
+        "videos": 4972,
+        "mae_model": 0.2184,
+        "mae_baseline": 0.2631
       },
       "format=long": {
-        "videos": 1230,
-        "mae_model": 0.1307,
-        "mae_baseline": 0.1935
-      },
-      "age=12-24h": {
-        "videos": 3833,
-        "mae_model": 0.3319,
-        "mae_baseline": 0.4238
-      },
-      "age=24-48h": {
-        "videos": 5375,
-        "mae_model": 0.2174,
-        "mae_baseline": 0.2623
-      },
-      "age=48-96h": {
-        "videos": 5630,
-        "mae_model": 0.114,
-        "mae_baseline": 0.1366
-      },
-      "age=3-6h": {
-        "videos": 650,
-        "mae_model": 0.6327,
-        "mae_baseline": 0.906
-      },
-      "age=1-3h": {
-        "videos": 383,
-        "mae_model": 0.7274,
-        "mae_baseline": 1.2553
+        "videos": 1273,
+        "mae_model": 0.1504,
+        "mae_baseline": 0.2213
       },
       "age=6-12h": {
-        "videos": 1273,
-        "mae_model": 0.5494,
-        "mae_baseline": 0.6889
+        "videos": 910,
+        "mae_model": 0.5718,
+        "mae_baseline": 0.7086
+      },
+      "age=12-24h": {
+        "videos": 4456,
+        "mae_model": 0.337,
+        "mae_baseline": 0.4267
+      },
+      "age=24-48h": {
+        "videos": 6016,
+        "mae_model": 0.2064,
+        "mae_baseline": 0.2475
+      },
+      "age=48-96h": {
+        "videos": 6244,
+        "mae_model": 0.1154,
+        "mae_baseline": 0.137
+      },
+      "age=1-3h": {
+        "videos": 678,
+        "mae_model": 0.7767,
+        "mae_baseline": 1.1262
+      },
+      "age=3-6h": {
+        "videos": 900,
+        "mae_model": 0.6047,
+        "mae_baseline": 0.8574
       },
       "channel_size=100k-1M": {
-        "videos": 1695,
-        "mae_model": 0.1959,
-        "mae_baseline": 0.247
+        "videos": 1883,
+        "mae_model": 0.2077,
+        "mae_baseline": 0.2574
       },
       "channel_size=<100k": {
-        "videos": 2056,
-        "mae_model": 0.2259,
-        "mae_baseline": 0.2555
+        "videos": 2276,
+        "mae_model": 0.2382,
+        "mae_baseline": 0.2695
       },
       "channel_size=>1M": {
-        "videos": 1946,
-        "mae_model": 0.1644,
-        "mae_baseline": 0.2338
-      },
-      "category=22": {
-        "videos": 1815,
-        "mae_model": 0.2286,
-        "mae_baseline": 0.2718
-      },
-      "category=25": {
-        "videos": 1448,
-        "mae_model": 0.1208,
-        "mae_baseline": 0.1746
-      },
-      "category=19": {
-        "videos": 42,
-        "mae_model": 0.2257,
-        "mae_baseline": 0.258
-      },
-      "category=27": {
-        "videos": 199,
-        "mae_model": 0.2273,
-        "mae_baseline": 0.2351
-      },
-      "category=24": {
-        "videos": 948,
-        "mae_model": 0.2159,
-        "mae_baseline": 0.2607
-      },
-      "category=20": {
-        "videos": 336,
-        "mae_model": 0.1399,
-        "mae_baseline": 0.2158
-      },
-      "category=26": {
-        "videos": 53,
-        "mae_model": 0.2735,
-        "mae_baseline": 0.4077
-      },
-      "category=2": {
-        "videos": 33,
-        "mae_model": 0.1916,
-        "mae_baseline": 0.1975
-      },
-      "category=17": {
-        "videos": 190,
-        "mae_model": 0.1626,
-        "mae_baseline": 0.2071
+        "videos": 2148,
+        "mae_model": 0.1667,
+        "mae_baseline": 0.2365
       },
       "category=28": {
-        "videos": 92,
-        "mae_model": 0.2354,
-        "mae_baseline": 0.3412
-      },
-      "category=1": {
-        "videos": 32,
-        "mae_model": 0.4406,
-        "mae_baseline": 0.5276
+        "videos": 98,
+        "mae_model": 0.2539,
+        "mae_baseline": 0.3563
       },
       "category=23": {
-        "videos": 217,
-        "mae_model": 0.23,
-        "mae_baseline": 0.2789
+        "videos": 240,
+        "mae_model": 0.2405,
+        "mae_baseline": 0.2931
+      },
+      "category=24": {
+        "videos": 1083,
+        "mae_model": 0.2183,
+        "mae_baseline": 0.2608
+      },
+      "category=20": {
+        "videos": 386,
+        "mae_model": 0.171,
+        "mae_baseline": 0.2463
+      },
+      "category=22": {
+        "videos": 2005,
+        "mae_model": 0.2387,
+        "mae_baseline": 0.2815
       },
       "category=10": {
-        "videos": 152,
-        "mae_model": 0.2837,
-        "mae_baseline": 0.3774
+        "videos": 145,
+        "mae_model": 0.2825,
+        "mae_baseline": 0.3933
+      },
+      "category=25": {
+        "videos": 1633,
+        "mae_model": 0.1359,
+        "mae_baseline": 0.1949
+      },
+      "category=19": {
+        "videos": 35,
+        "mae_model": 0.2126,
+        "mae_baseline": 0.2287
+      },
+      "category=27": {
+        "videos": 206,
+        "mae_model": 0.233,
+        "mae_baseline": 0.2421
+      },
+      "category=26": {
+        "videos": 66,
+        "mae_model": 0.2899,
+        "mae_baseline": 0.3781
+      },
+      "category=17": {
+        "videos": 222,
+        "mae_model": 0.1682,
+        "mae_baseline": 0.2014
+      },
+      "category=2": {
+        "videos": 34,
+        "mae_model": 0.2348,
+        "mae_baseline": 0.2443
       },
       "category=15": {
-        "videos": 74,
-        "mae_model": 0.3474,
-        "mae_baseline": 0.3412
+        "videos": 66,
+        "mae_model": 0.3051,
+        "mae_baseline": 0.2897
+      },
+      "category=1": {
+        "videos": 26,
+        "mae_model": 0.4287,
+        "mae_baseline": 0.4758
       },
       "baseline=recent_median": {
-        "videos": 5155,
-        "mae_model": 0.1962,
-        "mae_baseline": 0.2466
+        "videos": 5790,
+        "mae_model": 0.2022,
+        "mae_baseline": 0.2516
       },
       "baseline=lifetime": {
-        "videos": 476,
-        "mae_model": 0.1912,
-        "mae_baseline": 0.2331
+        "videos": 455,
+        "mae_model": 0.2344,
+        "mae_baseline": 0.2924
       }
     },
     "product": {
-      "videos": 5552,
-      "top_decile_precision": 0.8306,
-      "breakout_precision": 0.9485,
-      "breakout_recall": 0.8326,
-      "breakout_rank_spearman": 0.9593
+      "videos": 6160,
+      "top_decile_precision": 0.8214,
+      "breakout_precision": 0.9566,
+      "breakout_recall": 0.8104,
+      "breakout_rank_spearman": 0.9552
     },
     "backtest": {
       "target": "day7",
       "folds": [
         {
-          "train_videos": 24159,
-          "test_videos": 5630,
-          "improvement_vs_baseline": 0.1774
+          "train_videos": 25197,
+          "test_videos": 6244,
+          "improvement_vs_baseline": 0.1957
         },
         {
-          "train_videos": 30907,
-          "test_videos": 5630,
-          "improvement_vs_baseline": 0.1958
+          "train_videos": 32366,
+          "test_videos": 6244,
+          "improvement_vs_baseline": 0.1893
         },
         {
-          "train_videos": 36634,
-          "test_videos": 5631,
-          "improvement_vs_baseline": 0.209
+          "train_videos": 37717,
+          "test_videos": 6244,
+          "improvement_vs_baseline": 0.203
         }
       ],
-      "mean_improvement": 0.1941,
-      "min_improvement": 0.1774
+      "mean_improvement": 0.196,
+      "min_improvement": 0.1893
     }
   },
   "champion_metrics": {
-    "mae_log_growth_model": 0.1975,
-    "improvement_vs_baseline": 0.1954,
-    "coverage_80pct_interval": 0.8123,
-    "median_ape_day7_views": 0.1213,
-    "spearman_day7_views": 0.9891,
+    "mae_log_growth_model": 0.2049,
+    "improvement_vs_baseline": 0.1951,
+    "coverage_80pct_interval": 0.7951,
+    "median_ape_day7_views": 0.1257,
+    "spearman_day7_views": 0.9888,
     "product": {
-      "videos": 5552,
-      "top_decile_precision": 0.8288,
-      "breakout_precision": 0.9495,
-      "breakout_recall": 0.8335,
-      "breakout_rank_spearman": 0.9588
+      "videos": 6160,
+      "top_decile_precision": 0.8247,
+      "breakout_precision": 0.9503,
+      "breakout_recall": 0.8145,
+      "breakout_rank_spearman": 0.9546
     },
-    "version": "20261217-020030",
+    "version": "20261218-010503",
     "data_source": "real"
   },
   "gate": [
     {
       "name": "beats_baseline",
       "passed": true,
-      "detail": "20.2% (needs 5%)"
+      "detail": "19.6% (needs 5%)"
     },
     {
       "name": "calibrated_interval",
       "passed": true,
-      "detail": "coverage 81.0% (band 72%-88%)"
+      "detail": "coverage 78.5% (band 72%-88%)"
     },
     {
       "name": "data_quality",
@@ -262,7 +262,7 @@
     {
       "name": "no_regression_vs_champion",
       "passed": true,
-      "detail": "MAE 0.1958 vs champion 0.1975"
+      "detail": "MAE 0.2046 vs champion 0.2049"
     },
     {
       "name": "no_slice_regression",
@@ -271,84 +271,84 @@
     }
   ],
   "validation": {
-    "videos_in": 65295,
-    "snapshots_in": 740427,
+    "videos_in": 71027,
+    "snapshots_in": 872388,
     "dropped_videos": {
       "no_metadata_or_empty": 0,
       "view_count_reversal": 68,
-      "frozen_counter": 24
+      "frozen_counter": 25
     },
-    "videos_out": 65203,
-    "snapshots_out": 738938,
-    "drop_rate": 0.0014
+    "videos_out": 70934,
+    "snapshots_out": 870790,
+    "drop_rate": 0.0013
   },
   "scorecard": {
     "label_yield": {
-      "value": 0.9731,
+      "value": 0.9715,
       "status": "green",
       "layer": "data",
       "target": ">= 70%",
       "description": "Tracked videos older than 8 days that got a usable day-7 label"
     },
     "early_coverage": {
-      "value": 0.3839,
+      "value": 0.398,
       "status": "green",
       "layer": "data",
       "target": ">= 30%",
       "description": "Tracked videos first observed within 6h of upload"
     },
     "median_label_gap_hours": {
-      "value": 3.2,
+      "value": 3.0,
       "status": "green",
       "layer": "data",
       "target": "<= 12h",
       "description": "Median hours between nearest snapshot and day 7"
     },
     "data_drop_rate": {
-      "value": 0.0014,
+      "value": 0.0013,
       "status": "green",
       "layer": "data",
       "target": "<= 5%",
       "description": "Video series rejected by quality checks"
     },
     "collection_gap_p90_hours": {
-      "value": 17.6,
+      "value": 16.7,
       "status": "red",
       "layer": "data",
       "target": "<= 5h",
       "description": "90th-percentile gap between collector runs, last 7 days"
     },
     "channel_baseline_coverage": {
-      "value": 0.8317,
+      "value": 0.8412,
       "status": "green",
       "layer": "data",
       "target": ">= 60%",
       "description": "Videos with a channel recent-median baseline"
     },
     "improvement_vs_baseline": {
-      "value": 0.2024,
+      "value": 0.1964,
       "status": "green",
       "layer": "model",
       "target": ">= 15%",
       "description": "Error reduction vs age x format baseline"
     },
     "interval_coverage": {
-      "value": 0.8099,
+      "value": 0.7848,
       "status": "green",
       "layer": "model",
       "target": "75-85%",
       "description": "Outcomes inside the 80% range (target 75-85%)"
     },
     "breakout_top_decile_precision": {
-      "value": 0.8306,
+      "value": 0.8214,
       "status": "green",
       "layer": "model",
       "target": ">= 40%",
       "description": "Overlap of predicted vs actual top-10% breakouts"
     },
     "worst_slice_error_ratio": {
-      "value": 1.277,
-      "status": "amber",
+      "value": 1.31,
+      "status": "red",
       "layer": "model",
       "target": "<= 1.15",
       "description": "Worst segment (model/baseline error) vs overall"
@@ -356,36 +356,36 @@
   },
   "recommendation": "Invest in data: collection_gap_p90_hours below threshold.",
   "calibration": {
-    "all": 0.0026164812159466698,
-    "1": 0.05403196964665313,
-    "1|0": 0.1576833120259642,
-    "1|1": 0.08543072028213583,
-    "1|2": 0.03275397556645632,
-    "2": 7.337615374487982e-05,
-    "2|0": 0.03171498569052633,
-    "2|1": -0.00045660944109996587,
-    "2|2": 4.5098692924773164e-05,
-    "3": 0.007423572571977566,
-    "3|0": 0.0038750463661093165,
-    "3|1": 0.006271079036811365,
-    "3|2": 0.011182154085217555,
-    "4": 0.006486182466021527,
-    "4|0": 0.02034040060350814,
-    "4|1": 0.005156636543308925,
-    "4|2": 0.005880991206920386,
-    "5": 0.0022164299157330066,
-    "5|0": 0.0032592718908499053,
-    "5|1": 0.0038561148458343113,
-    "5|2": 0.0015492403612872834,
-    "6": 0.0022659073717108662,
-    "6|0": 0.0037279604384447577,
-    "6|1": 0.002837942334778378,
-    "6|2": 0.001736867013651354
+    "all": 0.0019536990398035595,
+    "1": 0.06925410807959476,
+    "1|0": 0.031184003491360107,
+    "1|1": 0.022689111462749673,
+    "1|2": 0.09897353191753777,
+    "2": 0.017798506714405082,
+    "2|0": 0.07124390085787291,
+    "2|1": 0.015978243734184994,
+    "2|2": 0.01130614470457092,
+    "3": 0.0011245786451005019,
+    "3|0": 0.004550865839102358,
+    "3|1": 0.006174803619580449,
+    "3|2": 2.629563858795853e-06,
+    "4": 0.006709973898406912,
+    "4|0": 0.009189835235829905,
+    "4|1": 0.008282086391693422,
+    "4|2": 0.00580544141756463,
+    "5": 0.0023070234330746855,
+    "5|0": 0.003600692590868898,
+    "5|1": 0.0026728054126065152,
+    "5|2": 0.001822043788013087,
+    "6": 0.001346383549564385,
+    "6|0": 0.002628375107263714,
+    "6|1": 0.002316158700469754,
+    "6|2": 0.0007412137408973602
   },
   "trees": {
-    "0.1": 375,
+    "0.1": 600,
     "0.5": 600,
-    "0.9": 500
+    "0.9": 600
   },
   "horizon_hours": 168.0,
   "model_type": "HistGradientBoosting quantile (q10/q50/q90), multi-horizon log view growth from real snapshot pairs, conformalised 80% interval",
@@ -419,11 +419,11 @@
   "features_unavailable_in_training": [],
   "sklearn_version": "1.9.1",
   "manifest": {
-    "code_sha": "6bb85bff0f70c2eef2f0c720b568fe594122c282",
-    "data_fingerprint": "1816c8e97ab6ef8d",
-    "data_files": 40,
+    "code_sha": "078fed7690f9ec6d31f5b33970b8d8b44fbb007e",
+    "data_fingerprint": "8d84d053504f6e95",
+    "data_files": 44,
     "files": {
-      "channels.parquet": "2f8bfb3fb473e1a8",
+      "channels.parquet": "5fcfaec20608defa",
       "snapshots-20261129T081239Z.parquet": "3a025844f748b331",
       "snapshots-20261129T165555Z.parquet": "e903268ca05671a6",
       "snapshots-20261130T015534Z.parquet": "556effac2c78e336",
@@ -462,7 +462,11 @@
       "snapshots-20261217T063322Z.parquet": "aad8c73aa32670b2",
       "snapshots-20261217T134348Z.parquet": "5cd49296c202ac7f",
       "snapshots-20261217T191714Z.parquet": "9617cfaafdfff718",
-      "videos.parquet": "141636a404848988"
+      "snapshots-20261218T024202Z.parquet": "fc69cb11f1708a37",
+      "snapshots-20261218T100052Z.parquet": "bcbda4993fc892ac",
+      "snapshots-20261218T162925Z.parquet": "486a10c2ac1cb66e",
+      "snapshots-20261218T204731Z.parquet": "01cbd9a6bce20865",
+      "videos.parquet": "4083d708442621fc"
     },
     "config": {
       "split": [
@@ -478,5 +482,5 @@
       ]
     }
   },
-  "mlflow_run_id": "9a0ac9baa8524f1097258fce364f3629"
+  "mlflow_run_id": "78210f2a3ef3485bac7960b29fbeb9bd"
 }
