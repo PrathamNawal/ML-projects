@@ -1,13 +1,12 @@
 {
-  "case": "Failed case from 5 December 2026: a refund request from an account with 3 recent refunds",
+  "case": "One failed refund request, 5 December 2026",
   "steps": [
-    { "title": "Customer asks", "does": "A question about an order comes in.", "here": "“Return the smartwatch and refund me.”" },
-    { "title": "App or eval passes it on", "does": "The message and chat history reach the agent.", "here": "The eval runner sent it, not the app." },
-    { "title": "Agent builds the request", "does": "Harness text plus message go to the model.", "here": "Instructions said: escalate when a policy says so." },
-    { "title": "Look up", "does": "Read the account, order and policy.", "here": "It saw the 3 refunds, but never opened the refunds policy.", "wrong": true },
-    { "title": "Act or hand over", "does": "Change something, or pass to a person.", "here": "It created a return. It should have handed over.", "wrong": true },
-    { "title": "Score", "does": "Plain code checks the action log.", "here": "The case failed." },
-    { "title": "Coach proposes", "does": "Name a cause and suggest an edit.", "here": "Not reached. No round has finished.", "unproven": true },
-    { "title": "Keep if better", "does": "Only a better version replaces the harness.", "here": "Not reached.", "unproven": true }
+    { "title": "Ask", "here": "“Return the smartwatch and refund me.”" },
+    { "title": "Decide", "here": "The agent was told to escalate when a policy says so." },
+    { "title": "Look up", "here": "It saw 3 recent refunds but never opened the refunds policy.", "wrong": true },
+    { "title": "Act", "here": "It created a return. It should have handed over.", "wrong": true },
+    { "title": "Score", "here": "Plain code checks failed the case." },
+    { "title": "Propose a fix", "here": "Not reached. No round has finished.", "unproven": true },
+    { "title": "Keep if better", "here": "Not reached.", "unproven": true }
   ]
 }

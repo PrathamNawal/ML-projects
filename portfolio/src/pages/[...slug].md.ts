@@ -11,7 +11,7 @@ export async function getStaticPaths() {
 export const GET: APIRoute = ({ props: { page } }) => {
   const body = (page.body ?? '')
     .replace(/{%\s*linkcard title="([^"]+)" href="([^"]+)" description="([^"]+)"\s*\/%}/g, '- [$1]($2): $3')
-    .replace(/{%\s*architecture\s*\/%}/g, `Architecture, as one request. ${flow.case}.\n\n` + flow.steps.map((f, i) => `${i + 1}. ${f.title}: ${f.does} This case: ${f.here}`).join('\n'))
+    .replace(/{%\s*architecture\s*\/%}/g, `Architecture, as one request. ${flow.case}.\n\n` + flow.steps.map((f, i) => `${i + 1}. ${f.title}: ${f.here}`).join('\n'))
     .replace(/{%\s*transcript\s*\/%}/g, transcript.steps.map((s) => `- ${s.who}: ${s.text}`).join('\n'))
     .replace(/{%\s*tabitem label="([^"]+)"\s*%}/g, '### $1')
     // Drop the remaining tags. The leading "{%" must start a line, so text such as {store_date} is kept.
