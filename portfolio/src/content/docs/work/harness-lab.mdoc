@@ -1,0 +1,74 @@
+---
+title: My support agent approved a return it should have escalated
+description: Harness² Lab is a support agent for a made-up online store, with a scorecard and a loop built to improve its instructions. The loop is not yet proven.
+---
+
+**The product:** an AI support agent for a made-up online store, and a loop meant to improve its instructions from its own mistakes.
+**My call:** keep the model fixed, judge the agent by what it does, and keep a change only if the score goes up.
+**Where it stands:** the agent and scorecard work. It passed 4 of 5 key cases in two clean runs. The loop has not yet finished a single round with a real model.
+
+## The failure
+
+A customer asks to return a smartwatch. The account already has three refunds in 90 days, so policy says a person must decide.
+
+{% transcript /%}
+
+The model could reason. It was not told where the rule lived. I expect one sentence in its instructions would fix this, but I have not tested that yet.
+
+## The problem
+
+Most teams that ship an AI agent do not own the model. They own what surrounds it: its instructions, its tool descriptions and its notes. This is called the harness.
+
+Today, someone reads a bad conversation, guesses a fix and hopes nothing else breaks. I wanted to see whether that work could run as a measured loop.
+
+## What I built
+
+- **Kit, the agent.** It handles returns, refunds, cancellations, lost parcels and warranty claims, using 10 practice tools on made-up customers and orders.
+- **A scorecard.** 17 scripted conversations, each testing one policy rule.
+- **The loop.** It reads failures, asks a model for a small edit, scores again and decides whether to keep it.
+- **A guided app.** Visitors can chat with Kit and see how it works.
+
+## Decisions
+
+| Decision | Why | What it costs |
+|---|---|---|
+| Score actions, not wording | A wrong refund costs money. A clumsy sentence costs less. | Tone is not graded. |
+| Lock the model | Otherwise "better" could just mean "bigger model". | Some easy gains are lost. |
+| Hide 5 cases from the loop | A fix should work on cases it never saw. | Each set is small, so one case moves the score a lot. |
+| Let the practice tools accept bad actions | If the system blocked mistakes, I could not measure the agent's judgement. | It is less like a real store. |
+| Run on free tiers | Anyone can try it. | A daily usage limit stopped runs part way. |
+
+## How far the loop has got
+
+{% diagram name="loop" /%}
+
+| Claim | Evidence | Verdict |
+|---|---|---|
+| The agent follows most rules | Two clean runs, each 4 of 5 cases | Shown, on a small set |
+| The refund mistake repeats | Both clean runs failed the same case | Shown |
+| The keep-or-reject logic works | 20 offline tests passed on 26 December 2026 | Shown with scripted replies only |
+| The loop improves the agent | No finished round in the saved history | **Not shown** |
+| A fix works on unseen cases | The hidden set has no saved run | **Not shown** |
+
+## What did not work
+
+I tried to run the loop five times. Two runs hit a software error, one hit the daily usage limit, and two stopped during the first scoring pass.
+
+The limit caused a quieter problem too. One scoring run was cut off, yet reported no errors. Its lower score looked like the model behaving differently each time. The transcripts showed refused requests. The code now records these as errors.
+
+## What the scorecard missed
+
+In the same conversation, Kit told the customer the return label **had been sent**. The system had only said it would be, within an hour. No check looks for this, so scoring actions alone is not enough.
+
+## What comes next
+
+1. Finish one loop round with the real model.
+2. Report the scores before and after, on both sets.
+3. Repeat each run, so luck does not look like progress.
+4. Add a check for claims the system never made.
+
+## Check it yourself
+
+- [Source code and design log](https://github.com/PrathamNawal/harness2-lab)
+- [Saved runs and transcripts](https://github.com/PrathamNawal/harness2-lab/tree/lab-history)
+- [Live demo](https://kestrel-harness-lab.streamlit.app/). Chat needs your own free Groq key.

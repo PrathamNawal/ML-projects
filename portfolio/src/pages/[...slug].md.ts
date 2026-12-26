@@ -1,6 +1,7 @@
 // A plain Markdown copy of every page, for readers who are AI assistants.
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
+import transcript from '../data/harness-transcript.json';
 
 export async function getStaticPaths() {
   return (await getCollection('docs')).map((page) => ({ params: { slug: page.id }, props: { page } }));
@@ -9,6 +10,7 @@ export async function getStaticPaths() {
 export const GET: APIRoute = ({ props: { page } }) => {
   const body = (page.body ?? '')
     .replace(/{%\s*linkcard title="([^"]+)" href="([^"]+)" description="([^"]+)"\s*\/%}/g, '- [$1]($2): $3')
+    .replace(/{%\s*transcript\s*\/%}/g, transcript.steps.map((s) => `- ${s.who}: ${s.text}`).join('\n'))
     .replace(/{%[^%]*%}\n?/g, '');
   return new Response(`# ${page.data.title}\n\n${page.data.description ?? ''}\n\n${body}`, {
     headers: { 'Content-Type': 'text/markdown; charset=utf-8' },

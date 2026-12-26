@@ -24,7 +24,7 @@ export default defineConfig({
         { icon: 'linkedin', label: 'LinkedIn', href: 'https://www.linkedin.com/in/prathamnawal/' },
       ],
       head: [{ tag: 'script', attrs: { type: 'application/ld+json' }, content: JSON.stringify(person) }],
-      sidebar: [{ label: 'Case studies', items: ['work/creator-momentum'] }],
+      sidebar: [{ label: 'Case studies', items: ['work/harness-lab', 'work/creator-momentum'] }],
       plugins: [llmsTxt()],
     }),
     markdoc(),

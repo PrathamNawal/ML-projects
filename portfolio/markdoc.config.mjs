@@ -6,7 +6,11 @@ export default defineMarkdocConfig({
   extends: [starlightMarkdoc()],
   tags: {
     errorchart: { render: component('./src/components/ErrorChart.astro') },
-    pipeline: { render: component('./src/components/Pipeline.astro') },
+    diagram: {
+      render: component('./src/components/Diagram.astro'),
+      attributes: { name: { type: String, required: true, matches: ['release', 'loop'] } },
+    },
+    transcript: { render: component('./src/components/Transcript.astro') },
     demo: { render: component('./src/components/Demo.astro') },
   },
 });
