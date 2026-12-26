@@ -1,0 +1,29 @@
+---
+title: Why we retired the launch model
+date: 2026-12-07
+authors: pratham
+excerpt: The model we launched with turned out worse than a lookup table.
+---
+
+The first model was trained on simulated data, so the product could ship before real data existed. Every response carried a warning saying so.
+
+On 600 held-out real videos it was **5% worse than a lookup table**.
+
+| Metric | Real-data model | Retired launch model |
+|---|---|---|
+| Error on day-7 views (MAE, log growth) | 0.258 | 0.317 |
+| Compared with simple baseline | +14.5% | −5.0% |
+| Real outcomes inside the 80% range | 75% | 52% |
+| Breakout precision | 95% | 88% |
+
+## The conservative choice
+
+There were two candidates. One scored +20%, but without a leakage guard part of that gain could not be trusted. We shipped the +14.5% one.
+
+{% aside type="tip" title="The lesson" %}
+Ship early if you say what is simulated, and set the bar for replacing it before you need it.
+{% /aside %}
+
+## Try the score yourself
+
+{% breakout /%}

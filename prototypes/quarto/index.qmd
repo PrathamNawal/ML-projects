@@ -1,0 +1,12 @@
+---
+title: Creator Momentum
+description: Spot YouTube breakouts in hours, not days.
+toc: false
+---
+
+Creator Momentum forecasts a YouTube India video's day-7 views from its first hours, and says whether that is a breakout **for its channel**.
+
+![The app rendering live tool output from 7 Dec 2026.](demo.gif){fig-alt="A day-7 forecast card for one video, then a ranked list of rising videos"}
+
+- [How it works](docs/how-it-works.qmd): the pipeline, the release gate and the breakout score.
+- [Why we retired the launch model](blog/posts/retiring-the-launch-model.qmd): a product decision made on evidence.

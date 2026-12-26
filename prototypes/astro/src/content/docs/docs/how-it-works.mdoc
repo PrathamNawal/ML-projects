@@ -1,0 +1,26 @@
+---
+title: How it works
+description: The data pipeline, release gate and breakout score.
+---
+
+## Pipeline
+
+Snapshots of new uploads are collected every 4 hours. A new model is deployed only if it passes the release gate.
+
+{% pipeline /%}
+
+## Release gate
+
+A new model ships only if it beats a simple baseline **and** the deployed model, overall and in every segment, on the same held-out videos.
+
+{% errorchart /%}
+
+## Breakout score
+
+The score is the forecast divided by the channel's usual views. Move the sliders to see how the label changes.
+
+{% breakout /%}
+
+{% aside type="note" %}
+This calculator shows the scoring rule only. It does not call the forecasting model.
+{% /aside %}

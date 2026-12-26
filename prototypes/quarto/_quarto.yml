@@ -1,0 +1,21 @@
+project:
+  type: website
+  pre-render: python3 ../make_assets.py
+  resources: [demo.gif]
+website:
+  title: Creator Momentum
+  llms-txt: true
+  navbar:
+    left:
+      - href: index.qmd
+        text: Home
+      - href: docs/how-it-works.qmd
+        text: Docs
+      - href: blog/index.qmd
+        text: Blog
+format:
+  html:
+    theme:
+      light: cosmo
+      dark: darkly
+    toc: true
