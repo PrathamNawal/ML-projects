@@ -218,13 +218,14 @@ def svc_channel_momentum(channel: str, uploads: int = 12) -> dict:
     })
 
 
-def svc_predict_from_stats(tool: str = "predict_from_stats", **kwargs) -> dict:
+def svc_predict_from_stats(tool: str = "predict_from_stats", record: bool = True, **kwargs) -> dict:
     published = kwargs.pop("published_at", None)
     age = kwargs["age_hours"]
     published_dt = parse_time(published) if published else datetime.fromtimestamp(time.time() - age * 3600, timezone.utc)
     obs = Observation(published_at=published_dt, **kwargs)
     forecast = MODEL.predict([obs])[0]
-    _record(tool, [({"title": kwargs.get("title") or None}, forecast)])
+    if record:
+        _record(tool, [({"title": kwargs.get("title") or None}, forecast)])
     return _envelope({"forecast": forecast})
 
 
@@ -428,9 +429,12 @@ def model() -> dict:
 
 
 @app.post("/predict")
-def predict(body: StatsRequest, x_cm_test: str | None = Header(default=None)) -> dict:
+def predict(body: StatsRequest, x_cm_test: str | None = Header(default=None),
+            x_access_token: str | None = Header(default=None)) -> dict:
+    # Anyone may ask for a forecast, but only token holders may write to the history the assistant reads back
     tool = "smoke_test" if x_cm_test else "api_predict"
-    return _rest(_safe(svc_predict_from_stats, tool=tool, **body.model_dump()))
+    record = not ACCESS_TOKEN or x_access_token == ACCESS_TOKEN
+    return _rest(_safe(svc_predict_from_stats, tool=tool, record=record, **body.model_dump()))
 
 
 @app.get("/v1/video")

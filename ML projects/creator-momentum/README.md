@@ -141,7 +141,7 @@ Base URL `https://creator-momentum.onrender.com`. `/v1/*` endpoints need header
 |---|---|---|
 | GET | `/health` | Liveness, model version, whether the YouTube key is configured |
 | GET | `/model` | Model card summary: data source, size, test metrics |
-| POST | `/predict` | Forecast from raw numbers (JSON body below). No YouTube call. |
+| POST | `/predict` | Forecast from raw numbers (JSON body below). No YouTube call. Open to anyone; saved to history only with `X-Access-Token`. |
 | GET | `/v1/video?video=<url or id>` | Forecast one live video |
 | GET | `/v1/rising?category=Education&limit=10&max_age_hours=72` | Breakout candidates on India's trending chart |
 | GET | `/v1/channel?channel=@handle&uploads=12` | Channel momentum across recent uploads |
