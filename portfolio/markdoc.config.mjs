@@ -15,8 +15,9 @@ export default defineMarkdocConfig({
     errorchart: { render: component('./src/components/ErrorChart.astro') },
     diagram: {
       render: component('./src/components/Diagram.astro'),
-      attributes: { name: { type: String, required: true, matches: ['release', 'loop', 'harness'] } },
+      attributes: { name: { type: String, required: true, matches: ['release', 'loop'] } },
     },
+    architecture: { render: component('./src/components/Architecture.astro') },
     transcript: { render: component('./src/components/Transcript.astro') },
     demo: { render: component('./src/components/Demo.astro') },
   },

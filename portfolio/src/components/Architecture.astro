@@ -1,0 +1,216 @@
+---
+import flow from '../data/harness-flow.json';
+// The system architecture of Harness² Lab, drawn in HTML so it stays sharp, searchable and readable on a phone.
+const icons: Record<string, string> = {
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.5 3-6 7-6s7 2.5 7 6',
+  chat: 'M4 5h16v11H9l-5 4V5Z',
+  agent: 'M7 8h10v10H7zM12 4v4M10 12h.01M14 12h.01M4 12h3M17 12h3',
+  model: 'M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 0v18M4 7.5l8 4.5 8-4.5',
+  file: 'M6 3h8l4 4v14H6V3Zm8 0v4h4M9 12h6M9 16h6',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4',
+  bolt: 'M13 3 5 14h6l-1 7 8-11h-6l1-7Z',
+  hand: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.5 3-6 7-6M15 17l2 2 4-4',
+  data: 'M5 6c0-1.7 3-3 7-3s7 1.3 7 3-3 3-7 3-7-1.3-7-3Zm0 0v12c0 1.7 3 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3 3 7 3s7-1.3 7-3',
+  check: 'M5 12l4 4L19 6',
+  loop: 'M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5',
+};
+
+type Card = { icon: string; title: string; text: string; state?: 'unproven' | 'gap' | 'human'; step?: number; flag?: string; id?: string };
+type Layer = { id: string; name: string; tone: string; cards: Card[]; arrow?: string };
+
+const layers: Layer[] = [
+  { id: 'people', name: 'People', tone: 'blue', arrow: 'question ↓   answer ↑', cards: [
+    { icon: 'user', step: 1, title: 'Visitor', text: 'Chats as a customer, using their own free Groq key' },
+    { icon: 'user', title: 'Owner', text: 'Runs evals and the loop, behind a passcode' },
+  ] },
+  { id: 'app', name: 'App: Streamlit', tone: 'teal', arrow: 'message and history ↓   reply ↑', cards: [
+    { icon: 'chat', step: 2, title: 'Help Center', text: 'Pick a customer, chat, see what the agent did' },
+    { icon: 'file', title: 'Report card', text: 'Scores, charts and every transcript' },
+    { icon: 'loop', title: 'Improve view', text: 'Replay runs and compare versions' },
+  ] },
+  { id: 'agent', name: 'Agent and model', tone: 'purple', arrow: 'tool calls ↓   results ↑   up to 12 rounds', cards: [
+    { icon: 'agent', step: 3, title: 'Kit: one agent on Agno', text: 'Instructions sent word for word. Full chat history in memory' },
+    { icon: 'model', title: 'gpt-oss-120b on Groq', text: 'Medium reasoning, 8,192 token replies. Claude can be switched in' },
+  ] },
+  { id: 'tools', name: 'Tools: code is fixed', tone: 'amber', arrow: 'reads data and logs actions ↓', cards: [
+    { icon: 'search', step: 4, title: 'Read (5)', text: 'Customer, order, order list, policy, policy search' },
+    { icon: 'bolt', step: 5, state: 'gap', title: 'Act (4)', text: 'Return, cancel, lost parcel, warranty claim', flag: 'Gap: the return tool accepts a flagged account' },
+    { icon: 'hand', step: 5, state: 'human', title: 'Hand over (1)', text: 'Escalate to a person', flag: 'A human takes over' },
+  ] },
+  { id: 'data', name: 'Store data and records', tone: 'slate', cards: [
+    { icon: 'data', title: 'Made-up store', text: '10 customers, 17 orders, 12 products, 5 policies' },
+    { icon: 'file', title: 'Action log', text: 'What the agent did, not what it said' },
+    { icon: 'data', title: 'lab-history branch', text: 'Saved versions, runs and results on GitHub' },
+  ] },
+];
+
+const harness: Card[] = [
+  { icon: 'file', title: 'system_prompt.md', text: 'How to work and when to escalate' },
+  { icon: 'file', title: 'tools.json', text: 'What each tool is for' },
+  { icon: 'file', title: 'memory.md', text: 'Lessons. Empty in version 0' },
+  { icon: 'file', title: 'config.json', text: 'Model and limits. Locked from the loop' },
+];
+
+const loop: Card[] = [
+  { icon: 'check', id: 'score', step: 6, title: 'Scorecard', text: '17 cases. 5 to train on, 5 hidden. Plain code checks' },
+  { icon: 'model', step: 7, title: 'Coach', text: 'Same model. Names a cause, proposes 1 to 3 edits', state: 'unproven' },
+  { icon: 'loop', step: 8, title: 'Keep or reject', text: 'Keep on a higher score, or 15% fewer tokens', state: 'unproven' },
+];
+
+// Card text is written above in this file, never taken from visitors.
+const card = (c: Card) =>
+  `<div class="card${c.state ? ' ' + c.state : ''}"${c.id ? ` data-node="${c.id}"` : ''}>${c.step ? `<b class="step" aria-label="Step ${c.step}">${c.step}</b>` : ''}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[c.icon]}"/></svg><p><strong>${c.title}</strong><span>${c.text}</span>${c.flag ? `<em>${c.flag}</em>` : ''}</p></div>`;
+---
+<figure class="arch not-content">
+  <header>
+    <p class="title">Harness² Lab <span>System architecture</span></p>
+    <p>One support agent, a harness of plain files, and a loop built to improve it. Free-tier stack.</p>
+    <ul class="legend">
+      <li><b class="step">1</b>Step, explained below</li>
+      <li><i class="solid"></i>Built and used</li>
+      <li><i class="dashed"></i>Built, only tested with scripted replies</li>
+      <li><i class="gap"></i>Known gap</li>
+      <li><i class="human"></i>Human takes over</li>
+    </ul>
+  </header>
+
+  <div class="board">
+    <svg class="wires" aria-hidden="true"></svg>
+    <section class="side purple" data-node="harness">
+      <h3>Harness <span>text the model sees</span></h3>
+      {harness.map((c) => <Fragment set:html={card(c)} />)}
+      <p class="note">Sent to the model on every request. The loop may edit the first three.</p>
+      <div class="box"><strong>Kept out on purpose</strong> Agno's memory, self-learning, extra instructions and date injection are all off, so nothing hidden reaches the model.</div>
+    </section>
+
+    <div class="stack">
+      {layers.map((l) => (
+        <>
+          <section class={`layer ${l.tone}`} data-node={l.id}>
+            <h3>{l.name}</h3>
+            <div class="cards">{l.cards.map((c) => <Fragment set:html={card(c)} />)}</div>
+          </section>
+          {l.arrow && <p class="arrow">{l.arrow}</p>}
+        </>
+      ))}
+    </div>
+
+    <section class="side green" data-node="loop">
+      <h3>Improvement loop <span>reads records, edits the harness</span></h3>
+      {loop.map((c) => <Fragment set:html={card(c)} />)}
+      <div class="box"><strong>What is checked</strong> Actions that must happen, actions that must not, and a few reply patterns. 20 offline tests cover the code.</div>
+    </section>
+  </div>
+
+  <section class="hosting slate">
+    <h3>Hosting and storage, all free tier</h3>
+    <div class="cards">
+      <Fragment set:html={card({ icon: 'chat', title: 'Streamlit Community Cloud', text: 'Set up to host the app from the main branch' })} />
+      <Fragment set:html={card({ icon: 'data', title: 'GitHub', text: 'Code on main, run history on lab-history' })} />
+      <Fragment set:html={card({ icon: 'hand', title: 'Keys and access', text: 'Visitor keys stay in their session. Passcode for owner actions' })} />
+      <Fragment set:html={card({ icon: 'bolt', title: 'Daily limit', text: 'About 8,000 tokens a minute and 200,000 a day' })} />
+    </div>
+  </section>
+
+  <p class="flowtitle">Follow one request: {flow.case}</p>
+  <ol class="flow">
+    {flow.steps.map((f, i) => (
+      <li class:list={{ unproven: f.unproven, wrong: f.wrong }}>
+        <b class="step">{i + 1}</b><strong>{f.title}</strong><span>{f.does}</span><span class="here">{f.wrong ? 'Went wrong: ' : 'This case: '}{f.here}</span>
+      </li>
+    ))}
+  </ol>
+</figure>
+
+<script>
+  // Draws the links that cross columns. On narrow screens the columns stack and the step numbers carry the order.
+  for (const board of document.querySelectorAll<HTMLElement>('.arch .board')) {
+    const svg = board.querySelector<SVGSVGElement>('.wires')!;
+    const draw = () => {
+      const o = board.getBoundingClientRect();
+      const box = (id: string) => {
+        const r = board.querySelector(`[data-node="${id}"]`)!.getBoundingClientRect();
+        return { l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top, x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2 };
+      };
+      const [h, a, d, sc, lp] = ['harness', 'agent', 'data', 'score', 'loop'].map(box);
+      if (h.r > a.l) return void (svg.innerHTML = '');
+      const mid = (d.r + lp.l) / 2, low = o.height - 14;
+      const path = (d: string, cls = '') => `<path class="${cls}" d="${d}" marker-end="url(#tip)"/>`;
+      svg.innerHTML =
+        '<defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z"/></marker></defs>' +
+        path(`M${h.r} ${a.y}H${a.l - 2}`) +
+        path(`M${d.r} ${d.y}H${mid}V${sc.y}H${sc.l - 2}`) +
+        path(`M${lp.x} ${lp.b}V${low}H${h.x}V${h.b + 2}`, 'unproven') +
+        `<text x="${(h.x + lp.x) / 2}" y="${low - 6}" text-anchor="middle">A kept edit changes the harness (not yet seen)</text>`;
+    };
+    new ResizeObserver(draw).observe(board);
+  }
+</script>
+
+<style is:global>
+  html:has(.arch) { --sl-content-width: 68rem; }
+  .arch { margin: 0; padding: 1rem; background: #fff; color: #14213d; border: 1px solid #d5ddec; border-radius: .9rem; font-size: .82rem; line-height: 1.35; container-type: inline-size; }
+  .arch p, .arch h3, .arch ol, .arch ul { margin: 0; padding: 0; }
+  .arch header { text-align: center; margin-bottom: 1rem; }
+  .arch .title { font-size: 1.5rem; font-weight: 800; }
+  .arch .title span { font-weight: 500; color: #31456b; }
+  .arch .title span::before { content: ' – '; }
+  .arch .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem 1.25rem; list-style: none; margin-top: .5rem; }
+  .arch .legend i { display: inline-block; width: 1.4rem; height: .8rem; margin-right: .4rem; vertical-align: middle; border-radius: .2rem; border: 2px solid #31456b; }
+  .arch .legend i.dashed { border-style: dashed; border-color: #8a5a00; }
+  .arch .legend i.gap { border-color: #b42318; background: #fdecea; }
+  .arch .board { display: grid; gap: .75rem; position: relative; }
+  .arch .wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .arch .wires path { fill: none; stroke: #31456b; stroke-width: 2; }
+  .arch .wires marker path { fill: #31456b; stroke: none; }
+  .arch .wires path.unproven { stroke: #8a5a00; stroke-dasharray: 6 4; }
+  .arch .wires text { fill: #8a5a00; font-size: .76rem; font-weight: 700; }
+  .arch .step { display: inline-grid; place-items: center; flex: none; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: #14213d; color: #fff; font-size: .75rem; font-style: normal; }
+  .arch .legend .step { margin-right: .4rem; vertical-align: middle; }
+  .arch .card { position: relative; }
+  .arch .card > .step { position: absolute; top: -.55rem; right: -.45rem; }
+  .arch .card em { display: block; margin-top: .25rem; font-style: normal; font-weight: 700; font-size: .74rem; }
+  .arch .card.gap { border: 2px solid #b42318; background: #fdecea; } .arch .card.gap em { color: #7a1a12; }
+  .arch .card.human { border: 2px solid #c2560c; background: #fff1e6; } .arch .card.human em { color: #8a3b06; }
+  .arch .legend i.human { border-color: #c2560c; background: #fff1e6; }
+  .arch .layer, .arch .side { border: 1.5px solid var(--line); background: var(--fill); border-radius: .7rem; padding: .6rem; }
+  .arch h3 { font-size: .95rem; font-weight: 700; color: var(--ink); margin-bottom: .45rem; }
+  .arch h3 span { display: block; font-weight: 400; font-size: .75rem; color: #31456b; }
+  .arch .blue { --ink: #0b4f9c; --line: #9cc3ee; --fill: #eef6ff; }
+  .arch .teal { --ink: #0a6b57; --line: #93d5c2; --fill: #ecfaf5; }
+  .arch .purple { --ink: #5326a8; --line: #c3aef0; --fill: #f5f0ff; }
+  .arch .amber { --ink: #8a4b00; --line: #f0c98a; --fill: #fff7e8; }
+  .arch .slate { --ink: #334766; --line: #bcc8dc; --fill: #f3f6fb; }
+  .arch .green { --ink: #25651d; --line: #a9d99f; --fill: #f1faee; }
+  .arch .cards { display: grid; gap: .45rem; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); }
+  .arch .card { display: flex; gap: .5rem; align-items: flex-start; background: #fff; border: 1.5px solid var(--line); border-radius: .5rem; padding: .5rem; }
+  .arch .side .card { margin-bottom: .45rem; }
+  .arch .card svg { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .arch .card strong { display: block; }
+  .arch .card span { color: #31456b; overflow-wrap: anywhere; }
+  .arch .card.unproven { border: 2px dashed #8a5a00; }
+  .arch .arrow { position: relative; text-align: center; padding: .45rem 0; color: #31456b; font-size: .76rem; white-space: pre-wrap; }
+  .arch .arrow::before { content: ''; position: absolute; left: 1.2rem; top: 0; bottom: 6px; border-left: 2px solid #31456b; }
+  .arch .arrow::after { content: ''; position: absolute; left: calc(1.2rem - 4px); bottom: 0; border: 5px solid transparent; border-bottom: 0; border-top: 7px solid #31456b; }
+  .arch .note { font-size: .76rem; color: #31456b; }
+  .arch .gapbox { border: 2px solid #b42318; background: #fdecea; color: #7a1a12; border-radius: .5rem; padding: .5rem; }
+  .arch .flow { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .5rem; }
+  .arch .hosting { border: 1.5px solid var(--line); background: var(--fill); border-radius: .7rem; padding: .6rem; margin-top: .75rem; }
+  .arch .flowtitle { font-weight: 700; margin: .9rem 0 .4rem; }
+  .arch .box { background: #fff; border: 1.5px solid var(--line); border-radius: .5rem; padding: .5rem; margin-top: .6rem; color: #31456b; }
+  .arch .box strong { display: block; color: #14213d; }
+  .arch .flow li { border: 1.5px solid #9cc3ee; background: #eef6ff; border-radius: .5rem; padding: .5rem; margin: 0; }
+  .arch .flow li > * { display: block; }
+  .arch .flow li { display: grid; grid-template-columns: auto 1fr; column-gap: .4rem; align-content: start; align-items: center; }
+  .arch .flow li > span { grid-column: 1 / -1; }
+  .arch .flow li > .step { display: inline-grid; }
+  .arch .flow .here { margin-top: .35rem; padding-top: .35rem; border-top: 1px solid #9cc3ee; color: #31456b; }
+  .arch .flow li.wrong { border: 2px solid #b42318; background: #fdecea; } .arch .flow li.wrong .here { color: #7a1a12; font-weight: 600; border-color: #b42318; }
+  .arch .flow li.unproven { border: 2px dashed #8a5a00; background: #fff; }
+  @container (max-width: 51.99rem) { .arch .stack { order: -1; } }
+  @container (min-width: 52rem) {
+    .arch .flow { grid-template-columns: repeat(4, 1fr); }
+    .arch .hosting .cards { grid-template-columns: repeat(4, 1fr); }
+    .arch .board { grid-template-columns: 12.5rem 1fr 12.5rem; column-gap: 2.25rem; align-items: stretch; padding-bottom: 2.75rem; }
+  }
+</style>
