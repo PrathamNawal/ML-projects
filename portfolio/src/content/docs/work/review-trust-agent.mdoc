@@ -7,7 +7,7 @@ description: Review Trust Agent is a research prototype that gathers evidence on
 
 **The product:** an AI prototype that helps a trust and safety analyst investigate a Yelp review that may be manipulated.
 
-**My call:** judge it by how many filtered reviews it finds, not accuracy alone, and keep a person on every decision by the current model.
+**Key choice:** judge it by how many filtered reviews it finds, not accuracy alone, and keep a person on every decision by the current model.
 
 **Where it stands:** the app is built. No tested method met my target of at least 20% of filtered reviews found, at 85% accuracy or better.
 
@@ -67,9 +67,9 @@ These rows use different samples, so compare only the two that share one.
 
 **Prompt changes did not fix it.** Four rewrites on 50 reviews either found too little or flagged too much. The best found 3 of 7, at 60% accuracy.
 
-**The tuned rule is hard to defend.** It flags a review when Jev is very sure the business had **no** review spike. That is the opposite of what I would expect, so I do not treat its small gain as a finding about fraud.
+**The tuned rule is hard to defend.** It flags a review when Jev is very sure the business had **no** review spike. That is the opposite of what I would expect, so its small gain should not be read as a finding about fraud.
 
-**A queue feature lasted less than a day.** I ordered the analyst queue by Jev's score. On the 961 reviews that score had an AUROC of 0.52, where 0.50 is a coin flip. I reverted it.
+**A queue feature lasted less than a day.** The analyst queue was ordered by Jev's score. On the 961 reviews that score had an AUROC of 0.52, where 0.50 is a coin flip. That change was reverted.
 
 **The reasoning could be wrong.** In one early run, the agent called an account "brand-new". Its own lookup had just shown 8 other reviews. A rerun did not repeat it, but one rerun proves little.
 

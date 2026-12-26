@@ -13,7 +13,6 @@ export default defineMarkdocConfig({
     },
     architecture: { render: component('./src/components/Architecture.astro'), attributes: named },
     errorchart: { render: component('./src/components/ErrorChart.astro') },
-    demo: { render: component('./src/components/Demo.astro') },
     transcript: { render: component('./src/components/Transcript.astro'), attributes: named },
   },
 });

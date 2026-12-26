@@ -29,7 +29,7 @@ There are four agents, but this is a prompt chain: each step feeds the next. No 
 
 Separate steps keep each job small. Intake is told not to decide, and it never sees the right answer. The cost is at least four model calls per case, and an early mistake carries forward.
 
-I would move to a model that chooses its own steps if policy lookup had to search repeatedly, or if some cases needed a separate fraud check.
+A model that chooses its own steps would make sense if policy lookup had to search repeatedly, or if some cases needed a separate fraud check.
 
 ## Framework: Agno
 

@@ -19,4 +19,3 @@ data = {
 (site / "src" / "data").mkdir(parents=True, exist_ok=True)
 (site / "src" / "data" / "metrics.json").write_text(json.dumps(data, indent=2))
 (site / "public").mkdir(exist_ok=True)
-shutil.copy(cm / "docs" / "media" / "demo.gif", site / "public" / "demo.gif")

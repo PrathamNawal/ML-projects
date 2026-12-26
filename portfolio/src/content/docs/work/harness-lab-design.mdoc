@@ -6,7 +6,7 @@ description: The framework, model, tools, memory, context and tests behind a cus
 
 {% views project="harness-lab" active="design" /%}
 
-The design follows one rule: **if it can change the agent's behaviour, it should be a file I can read, compare and undo.** Everything below serves that rule.
+The design follows one rule: **if it can change the agent's behaviour, it should be a file that can be read, compared and undone.** Everything below serves that rule.
 
 ## The design at a glance
 
@@ -28,7 +28,7 @@ I used one agent. Returns, refunds and warranty questions share the same custome
 
 The loop does use a second model role, the **coach**, which proposes edits. It sits outside the conversation and never talks to a customer.
 
-I would split the agent only if tests showed one of these: instructions for one job hurting another, a tool list too long to choose from well, or a job that needs stricter permissions.
+Splitting the agent would make sense only if tests showed one of these: instructions for one job hurting another, a tool list too long to choose from well, or a job that needs stricter permissions.
 
 ## Framework: Agno
 
@@ -104,7 +104,7 @@ Style: warm, clear and brief. Use plain sentences. Give reference numbers for an
 
 The practice tools mostly accept whatever the agent asks. That is deliberate, so the scorecard can see its judgement. Only cancelling a shipped order is blocked.
 
-**In a real store I would not stop at instructions.** The return tool itself should refuse a flagged account. Money rules belong in code, and the prompt should explain them to the customer.
+**In a real store, instructions would not be enough.** The return tool itself should refuse a flagged account. Money rules belong in code, and the prompt should explain them to the customer.
 
 ## How a change earns its place
 

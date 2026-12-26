@@ -81,7 +81,8 @@ for page in sorted(docs.rglob("*.mdoc")):
                 errors.append(f"missing heading: {h}")
         if not design:
             for label in ("**The product:**", "**My call:**", "**Where it stands:**"):
-                if label not in body:
+                # "Key choice" is for a decision nothing records as the owner's own
+                if label not in body and not (label == "**My call:**" and "**Key choice:**" in body):
                     errors.append(f"summary lacks {label}")
             if not 500 <= words <= 900:
                 warnings.append(f"{words} words (aim for 600 to 800)")
