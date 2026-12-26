@@ -3,8 +3,8 @@
 const { project, active } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const views = [
-  { id: 'story', label: 'Product story', note: '4 min', href: `${base}/work/${project}/` },
-  { id: 'design', label: 'Agent design', note: '7 min', href: `${base}/work/${project}-design/` },
+  { id: 'story', label: 'Product story', note: 'the decisions', href: `${base}/work/${project}/` },
+  { id: 'design', label: 'Agent design', note: 'the harness', href: `${base}/work/${project}-design/` },
 ];
 ---
 <nav class="views not-content" aria-label="Ways to read this project">

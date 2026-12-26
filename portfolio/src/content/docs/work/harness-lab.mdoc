@@ -6,14 +6,16 @@ description: Harness² Lab is a support agent for a made-up online store, with a
 {% views project="harness-lab" active="story" /%}
 
 **The product:** an AI support agent for a made-up online store, and a loop meant to improve its instructions from its own mistakes.
+
 **My call:** keep the model fixed, judge the agent by what it does, and keep a change only if the score goes up.
+
 **Where it stands:** the agent and scorecard work. It passed 4 of 5 key cases in two clean runs. The loop has not yet finished a single round with a real model.
 
 ## The failure
 
 A customer asks to return a smartwatch. The account already has three refunds in 90 days, so policy says a person must decide.
 
-{% transcript /%}
+{% transcript name="refund" /%}
 
 The model could reason. It was not told where the rule lived. I expect one sentence in its instructions would fix this, but I have not tested that yet.
 
@@ -30,6 +32,8 @@ Today, someone reads a bad conversation, guesses a fix and hopes nothing else br
 - **The loop.** It reads failures, asks a model for a small edit, scores again and decides whether to keep it.
 - **A guided app.** Visitors can chat with Kit and see how it works.
 
+**Who did what:** the design log records my calls on the framework, model, app and hosting. The code and store data were written with Claude.
+
 ## Decisions
 
 | Decision | Why | What it costs |
@@ -42,7 +46,7 @@ Today, someone reads a bad conversation, guesses a fix and hopes nothing else br
 
 ## How far the loop has got
 
-{% diagram name="loop" /%}
+{% architecture name="loop" /%}
 
 | Claim | Evidence | Verdict |
 |---|---|---|
@@ -62,7 +66,7 @@ The limit caused a quieter problem too. One scoring run was cut off, yet reporte
 
 In the same conversation, Kit told the customer the return label **had been sent**. The system had only said it would be, within an hour. No check looks for this, so scoring actions alone is not enough.
 
-## What comes next
+## What is next
 
 1. Finish one loop round with the real model.
 2. Report the scores before and after, on both sets.

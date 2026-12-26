@@ -1,0 +1,38 @@
+{
+  "title": "Pratham Nawal",
+  "author": "Pratham Nawal",
+  "positioning": "A product manager for ML and risk platforms who builds working AI prototypes and measures them honestly.",
+  "url": "https://prathamnawal.github.io",
+  "github": "https://github.com/PrathamNawal",
+  "links": [
+    {
+      "icon": "linkedin",
+      "label": "LinkedIn",
+      "href": "https://www.linkedin.com/in/prathamnawal/"
+    }
+  ],
+  "sidebar": [
+    {
+      "label": "Harness² Lab",
+      "items": [
+        {
+          "slug": "work/harness-lab",
+          "label": "Product story"
+        },
+        {
+          "slug": "work/harness-lab-design",
+          "label": "Agent design"
+        }
+      ]
+    },
+    {
+      "label": "Creator Momentum",
+      "items": [
+        {
+          "slug": "work/creator-momentum",
+          "label": "Product story"
+        }
+      ]
+    }
+  ]
+}

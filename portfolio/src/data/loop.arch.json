@@ -1,0 +1,56 @@
+{
+  "headline": "Scoring works. The rest of the loop has only run in tests.",
+  "subtitle": "How a change to the agent is meant to earn its place.",
+  "layers": [
+    {
+      "id": "score",
+      "name": "1. Score",
+      "arrow": "failed cases ↓",
+      "cards": [
+        {
+          "icon": "check",
+          "title": "Score the agent on 5 cases",
+          "text": "Has run with the real model"
+        }
+      ]
+    },
+    {
+      "id": "propose",
+      "name": "2. Propose",
+      "arrow": "small edit ↓",
+      "cards": [
+        {
+          "icon": "model",
+          "title": "Coach proposes an edit",
+          "text": "Tested only with scripted replies",
+          "state": "unproven"
+        }
+      ]
+    },
+    {
+      "id": "rescore",
+      "name": "3. Score again",
+      "arrow": "new score ↓",
+      "cards": [
+        {
+          "icon": "check",
+          "title": "Run the same cases",
+          "text": "Tested only with scripted replies",
+          "state": "unproven"
+        }
+      ]
+    },
+    {
+      "id": "decide",
+      "name": "4. Decide",
+      "cards": [
+        {
+          "icon": "loop",
+          "title": "Keep only if better",
+          "text": "Otherwise throw the edit away",
+          "state": "unproven"
+        }
+      ]
+    }
+  ]
+}

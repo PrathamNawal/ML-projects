@@ -3,3 +3,4 @@ dist/
 .astro/
 public/demo.gif
 src/data/metrics.json
+checks/

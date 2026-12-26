@@ -1,14 +1,16 @@
 ---
-import data from '../data/harness-transcript.json';
+const files = import.meta.glob<any>('../data/*.transcript.json', { eager: true, import: 'default' });
+const data = files[`../data/${Astro.props.name}.transcript.json`];
+if (!data) throw new Error(`Missing src/data/${Astro.props.name}.transcript.json`);
 ---
 <figure class="transcript not-content">
   <ol>
-    {data.steps.map((s) => (
+    {data.steps.map((s: any) => (
       <li class={s.wrong ? 'wrong' : undefined}><strong>{s.who}{s.wrong ? ' (wrong)' : ''}:</strong> {s.text}</li>
     ))}
   </ol>
   <button type="button">Replay step by step</button>
-  <figcaption>The agent saw the warning sign and approved the return anyway. {data.source}; wording shortened.</figcaption>
+  <figcaption>{data.takeaway} {data.source}</figcaption>
 </figure>
 <style>
   ol { list-style: none; padding: 0; }

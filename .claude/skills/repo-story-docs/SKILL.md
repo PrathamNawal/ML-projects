@@ -44,3 +44,7 @@ These matter because the owner will have to defend every line in an interview.
 - Keep what the owner approved. Add new depth as a sibling page or section instead of rewriting it.
 - When asked to make something simpler, first remove noise: extra colours, repeated boxes, long labels. Remove content only after showing what would go; owners often prefer the fuller version once it is calm and clear.
 - When the owner sends reference designs, name the specific practices you take from them.
+
+## Many projects with several agents
+
+When asked to use several agents: first build the shared site and agree the page set yourself. Give one writer per flagship its own repository copy and its own output files; writers never edit shared files or commit. Each keeps an evidence ledger. Then have fresh agents, not the writers, fact-check each page against its ledger and source, and review it against this skill. Run `scripts/verify_skill.py` and `scripts/check_site.cjs` on the merged site. Write the home page last, yourself.

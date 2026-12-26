@@ -1,0 +1,58 @@
+{
+  "headline": "No model reaches users without beating what it replaces.",
+  "subtitle": "How a new model gets released.",
+  "layers": [
+    {
+      "id": "collect",
+      "name": "1. Collect",
+      "arrow": "snapshots ↓",
+      "cards": [
+        {
+          "icon": "data",
+          "title": "Public video numbers",
+          "text": "Every 4 hours"
+        }
+      ]
+    },
+    {
+      "id": "train",
+      "name": "2. Train",
+      "arrow": "candidate ↓",
+      "cards": [
+        {
+          "icon": "loop",
+          "title": "Retrain",
+          "text": "Once a day"
+        }
+      ]
+    },
+    {
+      "id": "gate",
+      "name": "3. Gate",
+      "arrow": "pass or fail ↓",
+      "cards": [
+        {
+          "icon": "check",
+          "title": "Beats the simple lookup AND the live model?",
+          "text": "Both must be true"
+        }
+      ]
+    },
+    {
+      "id": "ship",
+      "name": "4. Release",
+      "cards": [
+        {
+          "icon": "bolt",
+          "title": "Yes",
+          "text": "Release the new model"
+        },
+        {
+          "icon": "hand",
+          "title": "No",
+          "text": "Keep the old one"
+        }
+      ]
+    }
+  ]
+}
