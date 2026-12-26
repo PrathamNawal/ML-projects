@@ -1,0 +1,17 @@
+/* Project pages take the home page's colours: warm in light, near-black and lime in dark. */
+:root {
+  --sl-color-accent-low: #26300f;
+  --sl-color-accent: #5c7a12;
+  --sl-color-accent-high: #dcf99b;
+  --sl-color-bg: #0c0d10;
+  --sl-color-bg-nav: #15171c;
+  --sl-color-bg-sidebar: #15171c;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #f6ddd2;
+  --sl-color-accent: #a33d1a;
+  --sl-color-accent-high: #6e2810;
+  --sl-color-bg: #f7f3ec;
+  --sl-color-bg-nav: #fffdf9;
+  --sl-color-bg-sidebar: #fffdf9;
+}

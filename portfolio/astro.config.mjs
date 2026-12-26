@@ -16,6 +16,7 @@ export default defineConfig({
       social: [{ icon: 'github', label: 'GitHub', href: me.github }, ...(me.links ?? [])],
       head: [{ tag: 'script', attrs: { type: 'application/ld+json' }, content: JSON.stringify(person) }],
       sidebar: me.sidebar,
+      customCss: ['./src/styles/theme.css'],
       plugins: [llmsTxt()],
       expressiveCode: { defaultProps: { wrap: true } },
     }),
