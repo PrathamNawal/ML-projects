@@ -24,5 +24,4 @@ Not deployed: there is no publishing workflow yet.
 3. Arrows say what moves along them.
 4. Step numbers sit on the boxes and match a flow strip that traces one real request.
 5. Mark what is unproven, what is a known gap and where a person takes over.
-6. Keep the picture to about one screen. Settings and limits go in the page text.
-7. Say each thing once. Draw in HTML, not as a picture, so it reads on a phone and can be searched.
+6. Say each thing once. Draw in HTML, not as a picture, so it reads on a phone and can be searched.
