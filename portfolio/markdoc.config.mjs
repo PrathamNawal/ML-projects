@@ -5,10 +5,17 @@ import starlightMarkdoc from '@astrojs/starlight-markdoc';
 export default defineMarkdocConfig({
   extends: [starlightMarkdoc()],
   tags: {
+    views: {
+      render: component('./src/components/Views.astro'),
+      attributes: {
+        project: { type: String, required: true },
+        active: { type: String, required: true, matches: ['story', 'design'] },
+      },
+    },
     errorchart: { render: component('./src/components/ErrorChart.astro') },
     diagram: {
       render: component('./src/components/Diagram.astro'),
-      attributes: { name: { type: String, required: true, matches: ['release', 'loop'] } },
+      attributes: { name: { type: String, required: true, matches: ['release', 'loop', 'harness'] } },
     },
     transcript: { render: component('./src/components/Transcript.astro') },
     demo: { render: component('./src/components/Demo.astro') },

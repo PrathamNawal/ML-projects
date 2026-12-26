@@ -11,6 +11,18 @@ const diagrams = {
   C -->|Yes| D[Release the new model]
   C -->|No| E[Keep the old one]`,
   },
+  harness: {
+    caption: 'The harness files decide what the model is told. The loop may edit all of them except settings.',
+    code: `flowchart TD
+  accTitle: The parts of the agent
+  accDescr: The harness holds instructions, memory, tool descriptions and settings. One agent sends these to the model, calls store tools, and logs each action for the scorecard.
+  H["Harness: text files<br/>Instructions, memory,<br/>tool descriptions, settings"] --> A["One agent on Agno"]
+  U["Customer"] <--> A
+  A <--> L["Model<br/>gpt-oss-120b"]
+  A --> S["10 store tools<br/>code is fixed"]
+  S --> G["Action log"]
+  G --> E["Scorecard<br/>plain code checks"]`,
+  },
   loop: {
     caption: 'Scoring works with the real model. The steps after it have only been tested with scripted replies.',
     code: `flowchart TD

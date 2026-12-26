@@ -11,7 +11,9 @@ export const GET: APIRoute = ({ props: { page } }) => {
   const body = (page.body ?? '')
     .replace(/{%\s*linkcard title="([^"]+)" href="([^"]+)" description="([^"]+)"\s*\/%}/g, '- [$1]($2): $3')
     .replace(/{%\s*transcript\s*\/%}/g, transcript.steps.map((s) => `- ${s.who}: ${s.text}`).join('\n'))
-    .replace(/{%[^%]*%}\n?/g, '');
+    .replace(/{%\s*tabitem label="([^"]+)"\s*%}/g, '### $1')
+    // Drop the remaining tags. The leading "{%" must start a line, so text such as {store_date} is kept.
+    .replace(/^{%.*%}\n?/gm, '');
   return new Response(`# ${page.data.title}\n\n${page.data.description ?? ''}\n\n${body}`, {
     headers: { 'Content-Type': 'text/markdown; charset=utf-8' },
   });

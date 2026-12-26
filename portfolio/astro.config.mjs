@@ -24,8 +24,12 @@ export default defineConfig({
         { icon: 'linkedin', label: 'LinkedIn', href: 'https://www.linkedin.com/in/prathamnawal/' },
       ],
       head: [{ tag: 'script', attrs: { type: 'application/ld+json' }, content: JSON.stringify(person) }],
-      sidebar: [{ label: 'Case studies', items: ['work/harness-lab', 'work/creator-momentum'] }],
+      sidebar: [
+        { label: 'Harness² Lab', items: [{ slug: 'work/harness-lab', label: 'Product story' }, { slug: 'work/harness-lab-design', label: 'Agent design' }] },
+        { label: 'Creator Momentum', items: [{ slug: 'work/creator-momentum', label: 'Product story' }] },
+      ],
       plugins: [llmsTxt()],
+      expressiveCode: { defaultProps: { wrap: true } },
     }),
     markdoc(),
   ],
