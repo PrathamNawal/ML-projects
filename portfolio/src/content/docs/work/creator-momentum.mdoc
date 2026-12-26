@@ -1,0 +1,71 @@
+---
+title: I launched a model that was worse than a lookup table
+description: Creator Momentum forecasts how a YouTube video will do in its first week. I replaced my launch model when real data showed it was 5% worse than a simple lookup.
+---
+
+**The product:** it forecasts how many views a YouTube India video will have after seven days, from its first few hours.
+**My call:** launch early on made-up data, say so clearly, and replace the model only when a better one proved itself.
+**The result:** the new model did 14.5% better than a simple lookup. The old one had done 5% worse.
+
+{% demo /%}
+
+## The problem
+
+By the time a video is visibly trending, the chance to act on it has passed. A raw view count does not help much either. 12,000 views in ten hours is huge for a small channel and poor for a large one.
+
+So the product answers two questions: how far will this video go, and is that unusual **for this channel**? It is meant for people who decide where to put attention or money: creator-economy product managers, analysts and agencies.
+
+## My role
+
+I set the direction, chose the users and success measures, defined what a model must pass before release, and made the ship or no-ship calls. Claude Code, an AI coding agent, wrote the code. I reviewed every change before it went in.
+
+## Decision 1: launch before real data existed
+
+Learning from real videos needed at least eight days of collection. I could wait, or launch on simulated data and test the whole product end to end.
+
+I launched. Every answer carried a warning that the model was trained on simulated data.
+
+## What did not work
+
+When real results arrived, I tested the launch model on 600 videos it had never seen. It was **5% worse than a lookup table** that only knows a video's age and format.
+
+It also sounded surer than it was. It gave a range that should have held the true number 80 times in 100. It held it 52 times.
+
+| Measure | New model | Launch model |
+|---|---|---|
+| Better than the simple lookup | +14.5% | −5.0% |
+| True result inside the stated range (target 80%) | 75% | 52% |
+| "Breakout" calls that were right | 95% | 88% |
+
+These are the figures from the release on 6 December 2026.
+
+## Decision 2: take the smaller claim
+
+I had two candidates. One scored 20% better than the lookup. Part of that gain came from a flaw in the test: the model could learn from the same period it was judged on.
+
+I shipped the one that scored 14.5%. A smaller number I can trust is worth more than a larger one I cannot.
+
+## How it stays honest
+
+{% pipeline /%}
+
+A newer model must also hold up in every segment, such as short videos and small channels. An average that improves while one group gets worse does not ship. The cost is slower releases.
+
+## Where it stands
+
+The model is retrained daily. On the version below, it still beats the simple lookup at every distance.
+
+{% errorchart /%}
+
+"Miss" here means the average gap between forecast and reality, measured on a log scale so that small and large videos count fairly.
+
+## What I took from it
+
+Shipping early was right because the warning was honest and the rule for replacing the model was written down. Without that rule, a confident and wrong model could have stayed in place for weeks.
+
+## Check it yourself
+
+- [Source code](https://github.com/PrathamNawal/ML-projects/tree/master/ML%20projects/creator-momentum)
+- [Every design decision, with the alternatives](https://github.com/PrathamNawal/ML-projects/blob/master/ML%20projects/creator-momentum/docs/DECISIONS.md)
+- [Model card: data, method and limits](https://github.com/PrathamNawal/ML-projects/blob/master/ML%20projects/creator-momentum/docs/MODEL_CARD.md)
+- [Live API documentation](https://creator-momentum.onrender.com/docs). It runs on a free server, so the first load can take a minute.
