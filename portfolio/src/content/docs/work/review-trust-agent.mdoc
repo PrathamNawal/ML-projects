@@ -9,7 +9,7 @@ description: Review Trust Agent is a research prototype that gathers evidence on
 
 **Key choice:** judge it by how many filtered reviews it finds, not accuracy alone, and keep a person on every decision by the current model.
 
-**Where it stands:** the app is built. No tested method met my target of at least 20% of filtered reviews found, at 85% accuracy or better.
+**Where it stands:** a newer trained model ranks reviews better, but still no method has met my target of at least 20% of filtered reviews found, at 85% accuracy or better. The trained model is in review and not yet in the live demo.
 
 ## The failure
 
@@ -75,13 +75,31 @@ These rows use different samples, so compare only the two that share one.
 
 **The default path gives no real reason.** Jev returns a label. The app then writes a standard sentence around it. An analyst can read the evidence, but not why the model chose.
 
+## The trained model
+
+I then trained a model on review text and each reviewer's earlier activity. It needs no outside service. I fixed its cutoff first, then scored it once on 1,489 reviews from 2014 onwards.
+
+| Model, same 1,489 reviews | Filtered found | Accuracy | Ranking score |
+|---|---:|---:|---:|
+| Earlier trained model | 5.1% | 88.0% | 0.753 |
+| New trained model | 8.4% | 87.8% | 0.788 |
+
+| Claim | Evidence | Verdict |
+|---|---|---|
+| It ranks reviews better | Ranking score up 0.035 (95% interval 0.016 to 0.054) | Shown |
+| It finds more filtered reviews | 8.4% against 5.1%, an interval that includes no change | **Not shown** |
+| It meets the target | Far below 20% | **Not shown** |
+
+The cutoff turned out stricter than it needed to be. I did not move it after seeing the result, because that would be tuning on the test.
+
 ## What is next
 
-1. Try a model trained on reviewer activity and links between accounts.
-2. Test it on reviews that no earlier run has touched.
+1. Decide how large a review queue an analyst can handle, and set the cutoff from that.
+2. Test on reviews that no earlier run has touched.
 3. Replace the accuracy floor with a measure that doing nothing cannot pass.
 
 ## Check it yourself
 
 - [Source code and decision log](https://github.com/PrathamNawal/review-trust-agent)
+- [The trained model and its report, in review](https://github.com/PrathamNawal/review-trust-agent/pull/11)
 - [Experiment report](https://github.com/PrathamNawal/review-trust-agent/blob/main/experiments/jev-recall-experiment-report.md). The per-review outputs of the large tests are not in the repository.
