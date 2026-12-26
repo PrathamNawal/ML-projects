@@ -1,0 +1,87 @@
+---
+title: A first hand check was 84% accurate and found none of the filtered reviews
+description: Review Trust Agent is a research prototype that gathers evidence on a Yelp review for a human analyst. It still misses most of the reviews Yelp filtered.
+---
+
+{% views project="review-trust-agent" active="story" /%}
+
+**The product:** an AI prototype that helps a trust and safety analyst investigate a Yelp review that may be manipulated.
+
+**Key choice:** judge it by how many filtered reviews it finds, not accuracy alone, and keep a person on every decision by the current model.
+
+**Where it stands:** the app is built. No tested method met my target of at least 20% of filtered reviews found, at 85% accuracy or better.
+
+## The failure
+
+"Filtered" means Yelp's own system hid the review. It is my answer key, though it is not proof of fraud.
+
+The first check covered 50 reviews. Claude judged them by hand in a chat, using the evidence the agent would see. It was not the automated agent. It was right on 42, so 84%. It missed all 6 filtered reviews. Calling every review genuine would have scored 88%.
+
+{% transcript name="review-trust-agent" /%}
+
+## The problem
+
+Shoppers trust reviews, and businesses depend on them. One review on its own may look normal. The pattern sits around it: who wrote it, how fast a business is getting reviews, and whether the text repeats.
+
+## What I built
+
+- **Evidence lookups:** the reviewer's history, the business's review volume and reused text.
+- **Two ways to judge.** An agent that chooses which lookups to run, and the current default, Jev. Jev is an outside model that answers a fixed question about evidence gathered by code.
+- **A dashboard** where people judge reviews, run the model, change settings and track results.
+
+**Who did what:** I labelled 16 reviews by hand and made product calls recorded in the decision log. Many commits are co-authored by Claude.
+
+{% architecture name="review-trust-agent-today" /%}
+
+## Decisions
+
+| Decision | Why | What it costs |
+|---|---|---|
+| Keep the real 13% filtered rate in the sample | A half-and-half sample would flatter the results. | There are few filtered cases to learn from. |
+| Hide Yelp's label from the model | It is the answer being tested. | None that I recorded. |
+| Make Jev's direct choice the default | It found the most filtered reviews of three methods in a partial test. | It was under the 85% accuracy floor. |
+| Send every Jev result to a person | Its probabilities have not been checked against real outcomes, so they cannot decide what happens. | It saves no analyst decisions. |
+| Remove the score-based queue order | The score ranked filtered cases no better than chance. | The queue has no priority by risk. |
+
+## How far it got
+
+| Method and test set | Filtered found | Accuracy |
+|---|---:|---:|
+| Claude by hand, 50 reviews | 0 of 6 | 84.0% |
+| Jev, first version, 3,000 reviews | 4.8% | 84.2% |
+| Jev, tuned rule, same 3,000 | 7.8% | 83.2% |
+| Jev direct choice, 961 new reviews | 9.2% | 84.2% |
+
+These rows use different samples, so compare only the two that share one.
+
+| Claim | Evidence | Verdict |
+|---|---|---|
+| It meets the target | No row above does | **Not shown** |
+| Jev beats the Agno agent | Never run on the same examples | **Not shown** |
+| The code paths work offline | 34 of 35 tests passed on 26 December 2026 | Partly shown |
+| The live demo performs like these tests | It uses a trimmed evidence index | **Not measured** |
+
+## What did not work
+
+**Accuracy hid the problem.** On the 961 reviews, calling everything genuine would score 87.6%. That beats every method and clears my 85% floor while finding nothing.
+
+**Prompt changes did not fix it.** Four rewrites on 50 reviews either found too little or flagged too much. The best found 3 of 7, at 60% accuracy.
+
+**The tuned rule is hard to defend.** It flags a review when Jev is very sure the business had **no** review spike. That is the opposite of what I would expect, so its small gain should not be read as a finding about fraud.
+
+**A queue feature lasted less than a day.** The analyst queue was ordered by Jev's score. On the 961 reviews that score had an AUROC of 0.52, where 0.50 is a coin flip. That change was reverted.
+
+**The reasoning could be wrong.** In one early run, the agent called an account "brand-new". Its own lookup had just shown 8 other reviews. A rerun did not repeat it, but one rerun proves little.
+
+**The default path gives no real reason.** Jev returns a label. The app then writes a standard sentence around it. An analyst can read the evidence, but not why the model chose.
+
+## What is next
+
+1. Try a model trained on reviewer activity and links between accounts.
+2. Test it on reviews that no earlier run has touched.
+3. Replace the accuracy floor with a measure that doing nothing cannot pass.
+
+## Check it yourself
+
+- [Source code and decision log](https://github.com/PrathamNawal/review-trust-agent)
+- [Experiment report](https://github.com/PrathamNawal/review-trust-agent/blob/main/experiments/jev-recall-experiment-report.md). The per-review outputs of the large tests are not in the repository.

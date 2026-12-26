@@ -1,0 +1,8 @@
+```{ojs}
+//| echo: false
+viewof forecast = Inputs.range([1000, 500000], {step: 1000, value: 90000, label: "Forecast day-7 views"})
+viewof usual = Inputs.range([1000, 200000], {step: 1000, value: 30000, label: "Channel's usual views"})
+score = forecast / usual
+verdict = score >= 3 ? "Breakout" : score >= 1.5 ? "Above usual" : score >= 0.67 ? "Typical" : "Below usual"
+md`Breakout score **${score.toFixed(2)}**: ${verdict}`
+```

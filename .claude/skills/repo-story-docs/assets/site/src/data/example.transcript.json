@@ -1,0 +1,8 @@
+{
+  "takeaway": "Say what the reader should notice.",
+  "source": "Name the run, date and file.",
+  "steps": [
+    { "who": "Customer", "text": "What they asked." },
+    { "who": "Agent acts", "text": "What it did instead of what it should have.", "wrong": true }
+  ]
+}

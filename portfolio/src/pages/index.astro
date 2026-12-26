@@ -1,0 +1,253 @@
+---
+// The home page. One story and one layout; only the look changes between light and dark.
+// Keep the words in step with src/content/docs/index.mdoc, which feeds the Markdown and llms.txt copies.
+import { getImage } from 'astro:assets';
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/fraunces/400.css';
+import '@fontsource/fraunces/400-italic.css';
+import '@fontsource/fraunces/600.css';
+import '@fontsource/space-grotesk/500.css';
+import '@fontsource/space-grotesk/700.css';
+import portrait from '../assets/pratham.png';
+import me from '../../site.json';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const to = (path: string) => base + path;
+const photo = await getImage({ src: portrait, width: 460, format: 'webp' });
+const linkedin = me.links[0].href;
+const description = 'Pratham Nawal, Senior PM for AI and ML platforms at PayPal. Backtesting and experimentation behind fraud, risk and ML decisions, and AI agents tested in public.';
+const person = { '@context': 'https://schema.org', '@type': 'Person', name: me.author, url: me.url, jobTitle: 'Senior Product Manager, AI/ML Platform', worksFor: { '@type': 'Organization', name: 'PayPal' }, sameAs: [me.github, linkedin, 'https://medium.com/@prathamnawal'] };
+
+const cases = [
+  { name: 'Creator Momentum, launch model', num: '88%', what: 'of its breakout calls were right.', found: 'I had already shipped it, with a warning.', more: 'Real videos then showed it was 5% worse than a simple lookup table. I replaced it.', href: to('work/creator-momentum/') },
+  { name: 'Review Trust Agent', num: '84%', what: 'accurate on 50 reviews, in a first hand check by Claude.', found: 'Hold. It found none of the 6 filtered reviews.', more: 'Calling every review genuine would have scored 88%.', href: to('work/review-trust-agent/') },
+  { name: 'Harness² Lab', num: '4 of 5', what: 'key test cases passed by a support agent.', found: 'Hold. The fifth approved a return meant for a person.', more: 'The account already had three refunds in 90 days.', href: to('work/harness-lab/') },
+  { name: 'Creator Momentum, replacement model', num: '+14.5%', what: 'better than the simple lookup, on 6 December.', found: 'I shipped this one.', more: 'Gaps remain: its 80% range held 75% of the time, and the release gate does not check breakout calls.', href: to('work/creator-momentum/') },
+];
+const chapters = [
+  ['Chapter 1 · Data scientist', 'I built the models.', 'Vision, text and recommender work, and a paper at ACM Multimedia (6% acceptance).'],
+  ['Chapter 2 · GoKwik', 'Then I switched sides of the table.', 'Grew the risk platform from 70 to 2,500+ merchants, after 50+ merchant interviews before building.'],
+  ['Chapter 3 · PayPal', 'Now I build what tests them.', 'Backtesting and experimentation behind fraud, risk and ML decisions for 400M+ consumers.'],
+];
+const platforms = [
+  ['PayPal', 'Simulation Platform', 'Centralised backtesting for features, models and rules. Analysts run what-if tests themselves, without custom engineering pipelines.'],
+  ['PayPal', 'Experimentation Platform', 'Spans checkout, Venmo and merchant services. Experiments now move 5× faster, after fixing instrumentation and statistical rigour.'],
+  ['GoKwik', 'RTO Risk Intelligence and KwikFlows', 'An ML risk engine and India’s first no-code checkout workflow builder. 2,500+ merchants and 80% month-three retention.'],
+];
+const more = [
+  ['work/dispute-resolver/', 'Dispute Resolver', 'Four agents settling AI shopping disputes. 6 of 10 test cases right, against a target of 8.'],
+  ['work/portfoliox/', 'PortfolioX', 'A portfolio builder that turns design work into case studies.'],
+  ['work/harness-lab-design/', 'How I design agents', 'Instructions, tools, memory, settings and how a change earns its place.'],
+  ['projects/agent-experiments/', 'Agent experiments', 'A negotiation coach, design patterns and a LangGraph course.'],
+  ['projects/other-builds/', 'Games, apps and media', 'Browser games, a film drawn by code and an on-phone notes app.'],
+  ['projects/data-science-roots/', 'Data science roots', 'The machine learning work I began with.'],
+];
+---
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pratham Nawal · AI/ML platform product manager</title>
+  <meta name="description" content={description} />
+  <link rel="canonical" href={me.url + '/'} />
+  <meta property="og:title" content="Pratham Nawal" />
+  <meta property="og:description" content={description} />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content={me.url + '/'} />
+  <meta property="og:image" content={me.url + photo.src} />
+  <link rel="alternate" type="text/markdown" href={to('index.md')} />
+  <script type="application/ld+json" set:html={JSON.stringify(person)}></script>
+  <!-- Same stored choice as the project pages, so the look carries across. Runs before paint. -->
+  <script is:inline>
+    (() => {
+      const system = matchMedia('(prefers-color-scheme: light)');
+      const apply = () => {
+        let saved = '';
+        try { saved = localStorage.getItem('starlight-theme') || ''; } catch {}
+        document.documentElement.dataset.theme = saved || (system.matches ? 'light' : 'dark');
+      };
+      apply();
+      system.addEventListener('change', apply);
+    })();
+  </script>
+  <noscript><style>.ask, .toggle { display: none !important; } .reveal { display: block !important; }</style></noscript>
+</head>
+<body>
+  <div class="wrap">
+    <nav aria-label="Main">
+      <b>Pratham Nawal</b>
+      <div class="navright">
+        <span class="links"><a href="#ship">Side builds</a><a href="#work">At work</a><a href={linkedin}>LinkedIn</a></span>
+        <button type="button" class="toggle"><span class="sun" aria-hidden="true">☀</span><span class="moon" aria-hidden="true">☾</span><span class="label">Switch theme</span></button>
+      </div>
+    </nav>
+    <main>
+      <header class="hero">
+        <div class="who">
+          <img src={photo.src} width="460" height="460" alt="Pratham Nawal" />
+          <div><p class="name">I’m Pratham Nawal</p><p class="role">Senior PM, AI/ML Platform at PayPal · Bengaluru</p></div>
+        </div>
+        <h1>50B+ decisions a day can’t run on <span>“looks good.”</span></h1>
+        <p class="lead">I build the backtesting and experimentation platforms behind fraud, risk and ML decisions for 400M+ consumers. On the side, I build AI agents and try to prove they aren’t ready.</p>
+      </header>
+
+      <section id="ship" aria-labelledby="ship-h">
+        <h2 id="ship-h">Your turn. Would you ship it?</h2>
+        <div class="cards">
+          {cases.map((c, i) => (
+            <article class:list={['card', { feature: i === 0 }]}>
+              <h3 class="tag">{c.name}</h3>
+              <p class="num">{c.num}</p>
+              <p class="what">{c.what}</p>
+              <div class="ask">
+                <button type="button" data-v="ship" aria-label={`Ship it: ${c.name}`}>Ship it</button>
+                <button type="button" data-v="hold" aria-label={`Hold it: ${c.name}`}>Hold it</button>
+              </div>
+              <div class="reveal" tabindex="-1">
+                <p class="you"></p>
+                <p class="found">{c.found}</p>
+                <p>{c.more}</p>
+                <a href={c.href}>Read the story →</a>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="path-h">
+        <h2 id="path-h">From building models to testing them</h2>
+        <div class="three">
+          {chapters.map(([tag, title, text]) => (<div><p class="tag">{tag}</p><h3>{title}</h3><p>{text}</p></div>))}
+        </div>
+      </section>
+
+      <section id="work" aria-labelledby="work-h">
+        <h2 id="work-h">Shipped at work</h2>
+        {platforms.map(([at, name, text]) => (<div class="row"><p class="tag">{at}</p><h3>{name}</h3><p>{text}</p></div>))}
+      </section>
+
+      <section>
+        <blockquote>“The fastest way to write a good spec is to have already built a rough version of it.”</blockquote>
+      </section>
+
+      <section aria-labelledby="more-h">
+        <h2 id="more-h">More of what I’ve built</h2>
+        <div class="three">
+          {more.map(([path, name, text]) => (<a class="tile" href={to(path)}><h3>{name} →</h3><p>{text}</p></a>))}
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a href={me.github}>GitHub</a> · <a href="https://medium.com/@prathamnawal">Medium</a> · <a href={linkedin}>LinkedIn</a>
+      <p>Numbers come from saved results, code or my profile. Much of the recent code was written with AI coding tools.</p>
+    </footer>
+  </div>
+  <script>
+    document.querySelectorAll<HTMLElement>('.card').forEach((card) =>
+      card.querySelectorAll<HTMLButtonElement>('button[data-v]').forEach((button) =>
+        button.addEventListener('click', () => {
+          card.classList.add('open');
+          card.querySelector('.you')!.textContent = `You said ${button.dataset.v}.`;
+          card.querySelector<HTMLElement>('.reveal')!.focus({ preventScroll: true });
+        })));
+    document.querySelector('.toggle')!.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem('starlight-theme', next); } catch {}
+    });
+  </script>
+</body>
+</html>
+
+<style is:global>
+  :root {
+    color-scheme: dark;
+    --bg: #0c0d10; --panel: #15171c; --line: #262930; --text: #f4f4f2; --soft: #c4c6cc; --mute: #9da0a8;
+    --accent: #c8f94a; --found: #ff7a59; --head: 'Space Grotesk', sans-serif; --weight: 700; --weight-h: 500;
+    --round: 20px; --btn-round: 12px; --edge: transparent;
+  }
+  :root[data-theme='light'] {
+    color-scheme: light;
+    --bg: #f7f3ec; --panel: #fffdf9; --line: #d9d1c3; --text: #1c1a17; --soft: #44403a; --mute: #68625a;
+    --accent: #a33d1a; --found: #a33d1a; --head: 'Fraunces', serif; --weight: 400; --weight-h: 400;
+    --round: 4px; --btn-round: 999px; --edge: #d9d1c3;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--text); font-family: Inter, sans-serif; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 32px; }
+  h1, h2, h3, .num, nav b, blockquote, .name { font-family: var(--head); }
+  h2 { font-size: clamp(34px, 5vw, 54px); font-weight: var(--weight-h); line-height: 1.1; letter-spacing: -0.02em; margin-bottom: 36px; }
+  section { padding: 88px 0; border-top: 1px solid var(--line); }
+  nav { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; font-size: 14px; }
+  nav b { font-size: 17px; }
+  .navright { display: flex; align-items: center; gap: 20px; }
+  .links a { text-decoration: none; margin-left: 20px; padding: 4px 0; display: inline-block; }
+  button { font: 600 15px Inter, sans-serif; cursor: pointer; background: none; color: inherit; border: 1px solid var(--text); border-radius: var(--btn-round); }
+  button:hover { background: var(--text); color: var(--bg); }
+  .toggle { width: 40px; height: 40px; border-radius: 999px; font-size: 18px; border-color: var(--line); }
+  .toggle .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .moon, [data-theme='light'] .sun { display: none; }
+  [data-theme='light'] .moon { display: inline; }
+  .hero { padding: 40px 0 88px; }
+  .who { display: flex; gap: 18px; align-items: center; margin-top: 16px; }
+  .who img { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; border: 3px solid var(--accent); }
+  .name { font-size: 20px; font-weight: 600; }
+  [data-theme='dark'] .name { font-weight: 700; }
+  .role { font-size: 14px; color: var(--mute); }
+  h1 { font-size: clamp(44px, 8.4vw, 104px); font-weight: var(--weight); line-height: 1.02; letter-spacing: -0.03em; margin-top: 36px; max-width: 1000px; }
+  h1 span { color: var(--accent); }
+  [data-theme='light'] h1 span { font-style: italic; }
+  .lead { font-size: 20px; color: var(--soft); max-width: 700px; margin-top: 28px; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card { background: var(--panel); border: 1px solid var(--edge); border-radius: var(--round); padding: 32px; display: flex; flex-direction: column; gap: 14px; min-height: 360px; }
+  .tag { font: 600 13px Inter, sans-serif; color: var(--mute); }
+  .num { font-size: clamp(56px, 7vw, 84px); font-weight: var(--weight); line-height: 1.05; color: var(--accent); }
+  [data-theme='light'] .num { color: var(--text); }
+  .what { font-size: 17px; color: var(--soft); }
+  .ask { display: flex; gap: 10px; margin-top: auto; }
+  .ask button { flex: 1; padding: 13px; }
+  .reveal { display: none; margin-top: auto; }
+  .reveal:focus { outline: none; }
+  .reveal p { margin-bottom: 10px; }
+  .reveal a { font-weight: 600; font-size: 14px; }
+  .open .reveal { display: block; }
+  .open .ask { display: none; }
+  .you { color: var(--mute); font-size: 14px; }
+  .found { font: 600 25px/1.25 var(--head); color: var(--found); }
+  [data-theme='dark'] .found { font-weight: 700; }
+  .feature { grid-column: 1 / -1; align-items: center; justify-content: center; text-align: center; min-height: 520px; }
+  .feature .num { font-size: clamp(96px, 19vw, 220px); letter-spacing: -0.04em; }
+  [data-theme='light'] .feature .num { color: var(--accent); }
+  .feature .what { font: var(--weight-h) clamp(22px, 3vw, 34px) / 1.3 var(--head); color: var(--text); }
+  .feature .ask { margin-top: 20px; width: min(440px, 100%); }
+  .feature .reveal { margin-top: 12px; max-width: 640px; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .three > * { background: var(--panel); border: 1px solid var(--edge); border-radius: var(--round); padding: 28px; }
+  .three h3 { font-size: 25px; font-weight: var(--weight-h); line-height: 1.2; margin: 12px 0; color: var(--accent); }
+  [data-theme='light'] .three h3 { color: var(--text); }
+  .three p:last-child { color: var(--soft); }
+  .tile { text-decoration: none; }
+  .tile h3 { margin-top: 0; font-size: 22px; }
+  .tile:hover { border-color: var(--accent); }
+  .row { display: grid; grid-template-columns: 110px 340px 1fr; gap: 28px; padding: 28px 0; border-top: 1px solid var(--line); }
+  .row h3 { font-size: 23px; font-weight: var(--weight-h); line-height: 1.25; }
+  .row > p:last-child { color: var(--soft); }
+  blockquote { font-size: clamp(28px, 4vw, 44px); line-height: 1.3; max-width: 900px; }
+  [data-theme='light'] blockquote { font-style: italic; color: var(--accent); }
+  footer { padding: 48px 0; border-top: 1px solid var(--line); }
+  footer p { margin-top: 12px; font-size: 14px; color: var(--mute); }
+  @media (max-width: 800px) {
+    .wrap { padding: 0 20px; }
+    section { padding: 56px 0; }
+    .cards, .three, .row { grid-template-columns: 1fr; }
+    .row { gap: 8px; }
+    .links { display: none; }
+    .card { padding: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>

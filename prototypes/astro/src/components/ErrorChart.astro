@@ -1,0 +1,27 @@
+---
+import metrics from '../data/metrics.json';
+const max = Math.max(...metrics.horizons.map((h) => h.baseline));
+---
+<figure class="chart not-content">
+  <figcaption>Forecast error by horizon, lower is better (model {metrics.version})</figcaption>
+  {metrics.horizons.map((h) => (
+    <div class="group">
+      <span>{h.horizon}</span>
+      <div>
+        <div class="bar model" style={`width:${(h.model / max) * 80}%`}></div><small>Model {h.model.toFixed(3)}</small>
+      </div>
+      <div>
+        <div class="bar" style={`width:${(h.baseline / max) * 80}%`}></div><small>Baseline {h.baseline.toFixed(3)}</small>
+      </div>
+    </div>
+  ))}
+</figure>
+<style>
+  .group { margin: 1rem 0; }
+  .group > div { display: flex; align-items: center; gap: .5rem; margin-top: .25rem; }
+  .bar { height: 1rem; border-radius: .25rem; background: var(--sl-color-gray-4); transform-origin: left; animation: grow .9s ease-out; }
+  .bar.model { background: var(--sl-color-accent); }
+  small { white-space: nowrap; }
+  @keyframes grow { from { transform: scaleX(0); } }
+  @media (prefers-reduced-motion: reduce) { .bar { animation: none; } }
+</style>

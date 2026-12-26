@@ -1,0 +1,83 @@
+---
+title: My dispute agent chose a refund for a case meant to go to a person
+description: A four-step chain of AI agents that suggests how to settle disputes over purchases made by shopping agents. It scored 6 of 10, and its escalation rule is only a prompt.
+---
+
+{% views project="dispute-resolver" active="story" /%}
+
+**The product:** it reads a dispute about something an AI shopping agent bought, then suggests refund, replace or deny.
+
+**Key choice:** use a fixed chain of four steps, and send risky cases to a person with a suggestion attached.
+
+**Where it stands:** it runs, and got 6 of 10 test cases right against a target of 8. One rule meant to protect money is not enforced by code.
+
+## The failure
+
+A buyer says they told their shopping agent the speaker had to be waterproof. The agent's log says only “something waterproof”, and does not show whether the agent flagged the difference. This case was built to check that the system would send an unclear dispute to a person.
+
+{% transcript name="dispute-resolver" /%}
+
+## The problem
+
+AI agents can now check out for people. When a purchase goes wrong, the fault may lie with the buyer, the seller or the shopping agent itself. Someone on a commerce operations team has to read logs and decide, case by case.
+
+The goal was to settle the clear cases and leave the hard ones to people.
+
+## What I built
+
+- **A four-step chain.** Intake guesses the fault. Policy finds the rule. Resolution decides and drafts a reply. Reviewer grades the result.
+- **A test set.** 10 made-up disputes, each with the right answer and the reason.
+- **A review queue.** A person can approve, override or ask for more.
+- **Fallbacks.** When one free provider is full, the next takes over. Daily limits still stopped a re-run of the tests.
+
+It never moves money.
+
+**Who did what:** 23 of the 25 commits are marked as co-written with Claude, an AI assistant.
+
+## Decisions
+
+| Decision | Why | What it costs |
+|---|---|---|
+| A fixed chain, not agents that choose their own path | Every dispute needs the same steps in the same order | A new kind of case would need new code |
+| Every step returns fixed fields | The next step and the tests can read them reliably | One extra model call on two steps |
+| Always suggest a decision, even when escalating | A reviewer gets something to approve or reject | A suggestion may sway the reviewer |
+| Keep the escalation rule in the prompt | The rule is written down where it can be read | The model can ignore it |
+
+## How far it got
+
+{% architecture name="dispute-resolver-chain" /%}
+
+| Claim | Evidence | Verdict |
+|---|---|---|
+| The chain runs with real models | Live runs noted in the roadmap | Shown |
+| It decides well enough | 6 of 10 right; 5 of 10 in an earlier run | **Not shown** |
+| The reviewer can be trusted | Right about 9 of 10 decisions in one run | Shown, on a small set |
+| The unclear-case rule works | It did not fire on the case built for it | **Not shown** |
+| The prompt fix helps | No run after the change | **Not shown** |
+
+## What did not work
+
+**The safety rule is a request.** A case should go to a person if confidence is low, the amount is over $200 or the fault is unclear. Those three rules are text in one prompt. Code queues a case only if the model sets the flag.
+
+An offline check on 26 December 2026 replaced the models with scripted replies. A $340 case with no flag passed straight through. The step that applies the $200 rule is not even handed the amount as a field. It sees it only if an earlier step happens to write it down.
+
+**The grader was blind at first.** In the first full run it approved every decision, including the five wrong ones. It had been given the same record as Intake, with the answers removed. After the fix it was wrong once in 10.
+
+**It leans toward refunds.** A customs fee was listed before purchase. Twice the system suggested refunding it instead of saying no.
+
+## What the score does not tell you
+
+The raw result files were not saved to the repository. The run also did not record which provider answered each step, so more than one model may be behind the 6 of 10.
+
+## What is next
+
+1. Move the three escalation rules into code, using the amount from the record.
+2. Run the 10 cases again with the new Intake prompt.
+3. Save each result, with the model that answered, and repeat runs.
+
+## Check it yourself
+
+- [Source code](https://github.com/PrathamNawal/agentic-commerce-dispute-resolver)
+- [Scorecard](https://github.com/PrathamNawal/agentic-commerce-dispute-resolver/blob/main/evals/EVAL_SCORECARD.md) and [build log](https://github.com/PrathamNawal/agentic-commerce-dispute-resolver/blob/main/ROADMAP.md)
+- [The 10 test cases](https://github.com/PrathamNawal/agentic-commerce-dispute-resolver/blob/main/data/disputes.json)
+- [Live demo](https://agentic-commerce-dispute-resolver.onrender.com/). It runs on a free server, so the first load can be slow and daily limits can stop it.

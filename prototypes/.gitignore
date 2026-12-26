@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.astro/
+_site/
+.quarto/
+demo.gif
+metrics.json
+/quarto/**/*.quarto_ipynb

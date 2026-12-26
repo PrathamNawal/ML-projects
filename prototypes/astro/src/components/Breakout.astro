@@ -1,0 +1,28 @@
+<div class="breakout not-content">
+  <label>Forecast day-7 views: <b data-f></b><input type="range" data-forecast min="1000" max="500000" step="1000" value="90000" /></label>
+  <label>Channel's usual views: <b data-u></b><input type="range" data-usual min="1000" max="200000" step="1000" value="30000" /></label>
+  <p aria-live="polite">Breakout score <strong data-score></strong> <span data-verdict></span></p>
+</div>
+<style>
+  .breakout { border: 1px solid var(--sl-color-gray-5); border-radius: .75rem; padding: 1.25rem; }
+  label { display: block; margin-bottom: .75rem; }
+  input { width: 100%; }
+  strong { font-size: 2rem; margin: 0 .5rem; color: var(--sl-color-text-accent); }
+</style>
+<script>
+  document.querySelectorAll('.breakout').forEach((el) => {
+    const q = (s: string) => el.querySelector(s) as HTMLElement;
+    const forecast = q('[data-forecast]') as HTMLInputElement;
+    const usual = q('[data-usual]') as HTMLInputElement;
+    const update = () => {
+      const score = +forecast.value / +usual.value;
+      q('[data-f]').textContent = (+forecast.value).toLocaleString('en-IN');
+      q('[data-u]').textContent = (+usual.value).toLocaleString('en-IN');
+      q('[data-score]').textContent = score.toFixed(2);
+      q('[data-verdict]').textContent =
+        score >= 3 ? 'Breakout' : score >= 1.5 ? 'Above usual' : score >= 0.67 ? 'Typical' : 'Below usual';
+    };
+    el.addEventListener('input', update);
+    update();
+  });
+</script>

@@ -1,0 +1,260 @@
+{
+  "headline": "The four-step chain runs. Its escalation rule is not enforced in code.",
+  "subtitle": "Agentic Commerce Dispute Resolver. Open risk: a case that needs a person can be marked as settled.",
+  "harness": {
+    "title": "Harness",
+    "note": "what shapes each model call",
+    "cards": [
+      {
+        "icon": "file",
+        "title": "Four instructions",
+        "text": "One short prompt per step"
+      },
+      {
+        "icon": "check",
+        "title": "Typed outputs",
+        "text": "Each step must return a fixed set of fields"
+      },
+      {
+        "icon": "search",
+        "title": "Three tools",
+        "text": "Record lookup, policy handbook, web search"
+      },
+      {
+        "icon": "file",
+        "title": "Model settings",
+        "text": "Temperature 0.15, 1,024 tokens a reply"
+      }
+    ],
+    "box": {
+      "title": "No memory across cases",
+      "text": "Each dispute starts fresh. No step sees an earlier one."
+    }
+  },
+  "layers": [
+    {
+      "id": "people",
+      "name": "People",
+      "arrow": "picks a case ↓   verdict ↑",
+      "cards": [
+        {
+          "icon": "user",
+          "title": "Demo visitor",
+          "text": "Picks one of 10 made-up disputes",
+          "step": 1
+        },
+        {
+          "icon": "hand",
+          "title": "Human reviewer",
+          "text": "Approves, overrides or asks for more. Approves, overrides or asks for more"
+        }
+      ]
+    },
+    {
+      "id": "app",
+      "name": "App: Streamlit or command line",
+      "arrow": "dispute ID ↓   result ↑",
+      "cards": [
+        {
+          "icon": "chat",
+          "title": "Live demo",
+          "text": "Shows each step as it finishes"
+        },
+        {
+          "icon": "file",
+          "title": "Review queue tab",
+          "text": "Lists escalated cases and agreement rate"
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "name": "Fixed chain of four Agno agents",
+      "arrow": "lookups and queue writes ↓",
+      "cards": [
+        {
+          "icon": "search",
+          "title": "Intake",
+          "text": "Guesses the fault from the record",
+          "step": 2
+        },
+        {
+          "icon": "file",
+          "title": "Policy",
+          "text": "Matches a rule and rates its confidence",
+          "step": 3
+        },
+        {
+          "icon": "agent",
+          "title": "Resolution",
+          "text": "Decides, drafts the reply, sets the review flag",
+          "step": 4,
+          "state": "gap",
+          "flag": "Gap: escalation rule is prompt text. The amount is not passed in as its own field"
+        },
+        {
+          "icon": "check",
+          "title": "Reviewer",
+          "text": "Grades the result against the answer key",
+          "step": 5,
+          "state": "gap",
+          "flag": "Gap: a bad grade blocks nothing"
+        },
+        {
+          "icon": "model",
+          "title": "llama-3.3-70b on Groq",
+          "text": "Falls back to OpenRouter, then Gemini"
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "name": "Tools and code",
+      "arrow": "reads and writes ↓",
+      "cards": [
+        {
+          "icon": "search",
+          "title": "Record lookup",
+          "text": "Hides the answer key from Intake"
+        },
+        {
+          "icon": "data",
+          "title": "Policy handbook",
+          "text": "Four short rules in code, plus web search"
+        },
+        {
+          "icon": "hand",
+          "title": "Review queue write",
+          "text": "Runs only if the flag is true",
+          "step": 6,
+          "flag": "A human takes over"
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "name": "Data and records",
+      "cards": [
+        {
+          "icon": "data",
+          "title": "disputes.json",
+          "text": "10 cases with the right answers"
+        },
+        {
+          "icon": "file",
+          "title": "escalations.json",
+          "text": "Local file of queued cases"
+        },
+        {
+          "icon": "file",
+          "title": "Langfuse traces",
+          "text": "Optional, on when keys are set"
+        }
+      ]
+    }
+  ],
+  "loop": {
+    "title": "Improvement loop",
+    "note": "run by hand",
+    "returnLabel": "A prompt fix changes the harness (effect not measured)",
+    "cards": [
+      {
+        "icon": "check",
+        "title": "Eval run",
+        "text": "10 cases. Accuracy is checked in plain code",
+        "step": 7
+      },
+      {
+        "icon": "loop",
+        "title": "Prompt fix",
+        "text": "Intake told to say unclear more often. Not re-run",
+        "step": 8,
+        "state": "unproven"
+      },
+      {
+        "icon": "bolt",
+        "title": "CI check",
+        "text": "Fails below 30% accuracy. No recorded run",
+        "state": "unproven"
+      }
+    ],
+    "box": {
+      "title": "Latest full result",
+      "text": "6 of 10 decisions right. Target was 80%."
+    }
+  },
+  "band": {
+    "title": "Hosting and limits, free tiers",
+    "cards": [
+      {
+        "icon": "chat",
+        "title": "Render",
+        "text": "Hosts the demo. Sleeps after 15 idle minutes"
+      },
+      {
+        "icon": "bolt",
+        "title": "Groq",
+        "text": "100,000 tokens a day"
+      },
+      {
+        "icon": "bolt",
+        "title": "OpenRouter",
+        "text": "50 requests a day"
+      },
+      {
+        "icon": "bolt",
+        "title": "Gemini",
+        "text": "Observed: 5 requests a minute, 20 a day"
+      }
+    ]
+  },
+  "flow": {
+    "case": "Test case D-009, pieced together from two August 2026 runs",
+    "steps": [
+      {
+        "title": "Dispute filed",
+        "does": "A case ID enters the pipeline.",
+        "here": "A $64 speaker. The buyer says it had to be waterproof."
+      },
+      {
+        "title": "Intake",
+        "does": "Read the record and name the fault.",
+        "here": "It blamed the shopping agent. The right answer was “unclear”.",
+        "wrong": true
+      },
+      {
+        "title": "Policy",
+        "does": "Find the rule for that fault.",
+        "here": "The matched rule was not saved in the repository."
+      },
+      {
+        "title": "Resolution",
+        "does": "Decide, and flag if a person is needed.",
+        "here": "It chose refund and raised no flag.",
+        "wrong": true
+      },
+      {
+        "title": "Reviewer",
+        "does": "Grade the decision.",
+        "here": "It marked the decision not correct. Nothing changed."
+      },
+      {
+        "title": "Queue",
+        "does": "Flagged cases wait for a person.",
+        "here": "Skipped, because no flag was raised.",
+        "wrong": true
+      },
+      {
+        "title": "Eval",
+        "does": "Compare the outcome with the answer key.",
+        "here": "Counted as a miss."
+      },
+      {
+        "title": "Fix and re-run",
+        "does": "Change one prompt and score again.",
+        "here": "Prompt changed. The re-run hit daily limits.",
+        "unproven": true
+      }
+    ]
+  }
+}

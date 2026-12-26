@@ -1,0 +1,25 @@
+{
+  "headline": "State the conclusion: what works and what does not yet.",
+  "subtitle": "Project name, system architecture. Open risk: name it.",
+  "harness": { "title": "Harness", "note": "text the model sees", "cards": [ { "icon": "file", "title": "Instructions", "text": "How to work" } ] },
+  "layers": [
+    { "id": "people", "name": "People", "arrow": "question ↓   answer ↑", "cards": [ { "icon": "user", "title": "User", "text": "What they do", "step": 1 } ] },
+    { "id": "agent", "name": "Agent and model", "arrow": "tool calls ↓   results ↑", "cards": [ { "icon": "agent", "title": "One agent", "text": "Framework and model", "step": 2 } ] },
+    { "id": "tools", "name": "Tools", "arrow": "actions ↓", "cards": [ { "icon": "bolt", "title": "Act", "text": "What it can change", "step": 3, "state": "gap", "flag": "Gap: name it" } ] },
+    { "id": "data", "name": "Data and records", "cards": [ { "icon": "data", "title": "Action log", "text": "What the agent did" } ] }
+  ],
+  "loop": {
+    "title": "Improvement loop", "note": "reads records, edits the harness", "returnLabel": "A kept edit changes the harness",
+    "cards": [ { "icon": "check", "title": "Scorecard", "text": "Test cases", "step": 4 }, { "icon": "loop", "title": "Keep or reject", "text": "The rule", "state": "unproven" } ]
+  },
+  "band": { "title": "Hosting and limits", "cards": [ { "icon": "bolt", "title": "Limit", "text": "Cost or rate" } ] },
+  "flow": {
+    "case": "One real example",
+    "steps": [
+      { "title": "Ask", "does": "A request comes in.", "here": "The words used." },
+      { "title": "Decide", "does": "The agent reads and plans.", "here": "What it read." },
+      { "title": "Act", "does": "It changes something.", "here": "What went wrong.", "wrong": true },
+      { "title": "Score", "does": "Code checks the log.", "here": "The result." }
+    ]
+  }
+}

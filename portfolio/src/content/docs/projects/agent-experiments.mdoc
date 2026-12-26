@@ -1,0 +1,74 @@
+---
+title: Agent experiments
+description: Four smaller agent projects, with what is built, what has been checked and what is still missing in each.
+---
+
+These four range from an agent I tested on live data, to small builds that try one idea each, to plans with no code yet.
+
+## At a glance
+
+| Project | Built so far | Main gap |
+|---|---|---|
+| [Negotiation copilot](#olx-negotiation-copilot) | App and dashboard, with five scored live tests | No code enforces the price limit |
+| [Agent patterns](#agentic-ai-patterns) | Six small agents, with some saved runs | Several scorecards are blank |
+| [LangGraph lab](#langgraph-agent-lab) | 3 of 9 modules (0 to 2) | No saved test scores |
+| [PM learning app](#aipms-learning-app) | Documents only | The app's source code is missing |
+
+## OLX negotiation copilot
+
+**What it is.** It helps a buyer haggle on OLX, an Indian second-hand marketplace. It looks up similar prices. It sets a first offer and a walk-away price, the most the buyer will pay. Then it suggests each next move. The buyer passes messages to and from the seller. The app never logs in to their account.
+
+**What it shows about agent skill.** The work has four steps: research, plan, haggle and result. Each step must answer in a fixed format. The code checks that the search tool was really used, and tries again if not. Only research uses a tool. Each later turn is one model call, run by the app.
+
+**Honest state.** It averaged 92.2 out of 100 on five test cases. The model and search calls were real. The seller's replies were scripted. I wrote the cases and the scoring rules. One case still failed. The input named no model: "Samsung phone, ₹8000, ok condition". It took prices with no model named, from ₹2,000 to ₹124,999. In another case, the fair range was ₹150,000 to ₹200,000, yet all five prices found were ₹730,000 or more.
+
+The walk-away price is only an instruction to the model. The app warns only if the model says it is breaking that limit. No test case set off that warning. The eight unit tests pass. They do not test how well the agent decides.
+
+I built it with Claude as the coding agent.
+
+The code is in [this repository](https://github.com/PrathamNawal/olx-negotiation-copilot).
+
+## Agentic AI patterns
+
+**What it is.** A folder of small agents, each built to try one design pattern. Each of the six has a brief, a design document, a scorecard and a runbook.
+
+**What it shows about agent skill.** Each pattern is kept separate, with written rules for judging it. There is little proof yet that they work well.
+
+| Agent | Pattern | State |
+|---|---|---|
+| Travel planner | One model call, then a calendar file | Saved run scored 86 out of 100, partly by hand |
+| Itinerary builder | Four calls in a chain | Saved run; not scored |
+| Blog writer | Draft, critique, rewrite | Saved run; scorecard blank |
+| Research agent | Three calls in parallel, then a summary | Saved run; scorecard blank |
+| Finance agent | Agent with a stock data tool | Scorecard says 92.6; no saved run shows its test answers |
+| Travel assistant | Tool loop | Tools return fixed, made-up data |
+| [Content Studio](https://github.com/PrathamNawal/agentic-ai/tree/main/Multi%20Agents/content-studio-agent) | Researcher, writer, editor, human approval | Plan only, no code |
+| Self-improving agents | Not defined yet | A three-line note |
+
+**Honest state.** These are learning builds. In December, Claude changed the model calls in the chain, blog and research agents. Their saved runs are from before that. I have no run of the new code.
+
+Claude also helped write the Content Studio plan.
+
+The code is in [this repository](https://github.com/PrathamNawal/agentic-ai).
+
+## LangGraph agent lab
+
+**What it is.** A course plan for LangGraph in LangGraph, a library that runs an agent as a graph of steps. The agents in Modules 1 and 2 each get a control panel. There I can change settings and compare versions.
+
+**What it shows about agent skill.** In Module 1, the model picks from two tools in a loop. Module 2 has four tools. It saves its memory to a file, so a chat can go on after a restart. The panel draws its diagram from the graph in the code. So the picture cannot drift from the code.
+
+**Honest state.** Modules 0 to 2 are built. Modules 3 to 8 are not started. They include multi-agent work and safety checks. Module 2 has 12 test questions, but no saved scores. For this page, checks were run with no model. All three graphs build. The date and fact tools get their 8 test questions right.
+
+The commits are co-authored with Claude.
+
+The code is in [this repository](https://github.com/PrathamNawal/langgraph-agent-lab).
+
+## AIPMs learning app
+
+**What it is.** A plan for a web app that teaches product managers about AI through six labs. The sixth covers agents and tools.
+
+**What it shows about agent skill.** So far, only an outline of what to teach, and in what order. There is no working agent.
+
+**Honest state.** The documents describe a finished web app. The code folder is missing, so no one can build or run it.
+
+The code is in [this repository](https://github.com/PrathamNawal/AIPMs).

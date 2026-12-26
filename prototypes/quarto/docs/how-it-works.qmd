@@ -1,0 +1,49 @@
+---
+title: How it works
+description: The data pipeline, release gate and breakout score.
+---
+
+## Pipeline
+
+Snapshots of new uploads are collected every 4 hours. A new model is deployed only if it passes the release gate.
+
+```{mermaid}
+flowchart LR
+  YT[YouTube Data API] --> C[Collect every 4h] --> R[(30-day snapshots)]
+  R --> T[Retrain daily] --> G{Release gate}
+  G -->|passes| S[FastAPI + MCP server]
+  G -->|fails| K[Keep deployed model]
+  R --> M[Weekly monitor]
+  S --> U[Claude and REST users]
+```
+
+## Release gate
+
+A new model ships only if it beats a simple baseline **and** the deployed model, overall and in every segment, on the same held-out videos.
+
+```{ojs}
+//| echo: false
+metrics = FileAttachment("../metrics.json").json()
+rows = metrics.horizons.flatMap(h => [
+  {horizon: h.horizon, who: "Model", error: h.model},
+  {horizon: h.horizon, who: "Baseline", error: h.baseline}
+])
+Plot.plot({
+  caption: `Forecast error by horizon, lower is better (model ${metrics.version})`,
+  color: {legend: true, domain: ["Model", "Baseline"], range: ["#2780e3", "#9aa0a6"]},
+  x: {axis: null, domain: ["Model", "Baseline"]},
+  fx: {label: null, domain: metrics.horizons.map(h => h.horizon)},
+  y: {label: "Error (MAE, log growth)", grid: true},
+  marks: [Plot.barY(rows, {x: "who", fx: "horizon", y: "error", fill: "who", tip: true})]
+})
+```
+
+## Breakout score
+
+The score is the forecast divided by the channel's usual views. Move the sliders to see how the label changes.
+
+{{< include ../_breakout.qmd >}}
+
+::: {.callout-note}
+This calculator shows the scoring rule only. It does not call the forecasting model.
+:::

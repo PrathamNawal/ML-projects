@@ -1,0 +1,164 @@
+---
+// An architecture diagram drawn from src/data/<name>.arch.json. See references/diagrams.md in the skill.
+import Card from './Card.astro';
+
+const files = import.meta.glob<any>('../data/*.arch.json', { eager: true, import: 'default' });
+const d = files[`../data/${Astro.props.name}.arch.json`];
+if (!d) throw new Error(`Missing src/data/${Astro.props.name}.arch.json`);
+const cols = [d.harness && '12.5rem', '1fr', d.loop && '12.5rem'].filter(Boolean).join(' ');
+---
+<figure class="arch not-content">
+  <header>
+    <p class="title">{d.headline}</p>
+    <p>{d.subtitle}</p>
+    <ul class="legend">
+      {d.flow && <li><b class="step">1</b>Step, explained below</li>}
+      <li><i class="solid"></i>Working</li>
+      <li><i class="dashed"></i>Not yet proven</li>
+      <li><i class="gap"></i>Risk or failure</li>
+    </ul>
+  </header>
+
+  <div class="board" style={`--cols: ${cols}`} data-return={d.loop?.returnLabel}>
+    <svg class="wires" aria-hidden="true"></svg>
+    {d.harness && (
+      <section class="side" data-node="harness">
+        <h3>{d.harness.title} <span>{d.harness.note}</span></h3>
+        {d.harness.cards.map((c: any) => <Card {...c} />)}
+        {d.harness.box && <div class="box"><strong>{d.harness.box.title}</strong> {d.harness.box.text}</div>}
+      </section>
+    )}
+    <div class="stack">
+      {d.layers.map((l: any) => (
+        <>
+          <section class="layer" data-node={l.id}>
+            <h3>{l.name}</h3>
+            <div class="cards">{l.cards.map((c: any) => <Card {...c} />)}</div>
+          </section>
+          {l.arrow && <p class="arrow">{l.arrow}</p>}
+        </>
+      ))}
+    </div>
+    {d.loop && (
+      <section class="side" data-node="loop">
+        <h3>{d.loop.title} <span>{d.loop.note}</span></h3>
+        {d.loop.cards.map((c: any, i: number) => <Card {...c} node={i === 0 ? 'loop-first' : undefined} />)}
+        {d.loop.box && <div class="box"><strong>{d.loop.box.title}</strong> {d.loop.box.text}</div>}
+      </section>
+    )}
+  </div>
+
+  {d.band && (
+    <section class="hosting">
+      <h3>{d.band.title}</h3>
+      <div class="cards">{d.band.cards.map((c: any) => <Card {...c} />)}</div>
+    </section>
+  )}
+
+  {d.flow && (
+    <>
+      <p class="flowtitle">Follow one request: {d.flow.case}</p>
+      <ol class="flow">
+        {d.flow.steps.map((f: any, i: number) => (
+          <li class:list={{ unproven: f.unproven, wrong: f.wrong }}>
+            <b class="step">{i + 1}</b><strong>{f.title}</strong><span>{f.does}</span><span class="here">{f.wrong ? 'Went wrong: ' : 'This case: '}{f.here}</span>
+          </li>
+        ))}
+      </ol>
+    </>
+  )}
+</figure>
+
+<script>
+  // Draws the links that cross columns. On narrow screens the columns stack and the step numbers carry the order.
+  for (const board of document.querySelectorAll<HTMLElement>('.arch .board')) {
+    const svg = board.querySelector<SVGSVGElement>('.wires')!;
+    const draw = () => {
+      const o = board.getBoundingClientRect();
+      const box = (id: string) => {
+        const r = board.querySelector(`[data-node="${id}"]`)!.getBoundingClientRect();
+        return { l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top, x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2 };
+      };
+      const has = (id: string) => (board.querySelector(`[data-node="${id}"]`) ? box(id) : null);
+      const a = has('agent'), h = has('harness'), lp = has('loop'), d = has('data'), first = has('loop-first');
+      // Columns are stacked on narrow screens, so no cross-column links are drawn.
+      const side = h ?? lp, main = board.querySelector('.stack')!.getBoundingClientRect();
+      const wide = side && (h ? h.r <= main.left - o.left : lp!.l >= main.right - o.left);
+      if (!wide) return void (svg.innerHTML = '');
+      const low = o.height - 14;
+      const label = board.dataset.return;
+      const path = (d: string, cls = '') => `<path class="${cls}" d="${d}" marker-end="url(#tip)"/>`;
+      svg.innerHTML =
+        '<defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z"/></marker></defs>' +
+        (h && a ? path(`M${h.r} ${a.y}H${a.l - 2}`) : '') +
+        (lp && d && first ? path(`M${d.r} ${d.y}H${(d.r + lp.l) / 2}V${first.y}H${first.l - 2}`) : '');
+      if (h && lp && label) {
+        svg.innerHTML += path(`M${lp.x} ${lp.b}V${low}H${h.x}V${h.b + 2}`, 'unproven');
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        Object.entries({ x: (h.x + lp.x) / 2, y: low - 6, 'text-anchor': 'middle' }).forEach(([k, v]) => text.setAttribute(k, String(v)));
+        text.textContent = label;
+        svg.append(text);
+      }
+    };
+    new ResizeObserver(draw).observe(board);
+  }
+</script>
+
+<style is:global>
+  html:has(.arch) { --sl-content-width: 68rem; }
+  /* Colour is a signal: neutral = working, amber = not yet proven, red = risk or failure. */
+  .arch { --ink: #1f2937; --muted: #4b5563; --line: #d1d5db; --fill: #f9fafb; --risk: #b42318; --risk-fill: #fef3f2; --open: #92600a; margin: 0; padding: 1rem; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: .9rem; font-size: .82rem; line-height: 1.35; container-type: inline-size; }
+  .arch p, .arch h3, .arch ol, .arch ul { margin: 0; padding: 0; }
+  .arch header { text-align: center; margin-bottom: 1rem; }
+  .arch .title { font-size: 1.3rem; font-weight: 800; }
+  .arch .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem 1.25rem; list-style: none; margin-top: .5rem; }
+  .arch .legend i { display: inline-block; width: 1.4rem; height: .8rem; margin-right: .4rem; vertical-align: middle; border-radius: .2rem; border: 2px solid var(--muted); }
+  .arch .legend i.dashed { border-style: dashed; border-color: var(--open); }
+  .arch .legend i.gap { border-color: var(--risk); background: var(--risk-fill); }
+  .arch .board { display: grid; gap: .75rem; position: relative; }
+  .arch .wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .arch .wires path { fill: none; stroke: var(--muted); stroke-width: 2; }
+  .arch .wires marker path { fill: var(--muted); stroke: none; }
+  .arch .wires path.unproven { stroke: var(--open); stroke-dasharray: 6 4; }
+  .arch .wires text { fill: var(--open); font-size: .76rem; font-weight: 700; }
+  .arch .step { display: inline-grid; place-items: center; flex: none; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: var(--ink); color: #fff; font-size: .75rem; font-style: normal; }
+  .arch .legend .step { margin-right: .4rem; vertical-align: middle; }
+  .arch .card { position: relative; }
+  .arch .card > .step { position: absolute; top: -.55rem; right: -.45rem; }
+  .arch .card em { display: block; margin-top: .25rem; font-style: normal; font-weight: 700; font-size: .74rem; }
+  .arch .card.gap { border: 2px solid var(--risk); background: var(--risk-fill); } .arch .card.gap em { color: var(--risk); }
+  .arch .layer, .arch .side { border: 1.5px solid var(--line); background: var(--fill); border-radius: .7rem; padding: .6rem; }
+  .arch h3 { font-size: .95rem; font-weight: 700; color: var(--ink); margin-bottom: .45rem; }
+  .arch h3 span { display: block; font-weight: 400; font-size: .75rem; color: var(--muted); }
+  .arch .cards { display: grid; gap: .45rem; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); }
+  .arch .card { display: flex; gap: .5rem; align-items: flex-start; background: #fff; border: 1.5px solid var(--line); border-radius: .5rem; padding: .5rem; }
+  .arch .side .card { margin-bottom: .45rem; }
+  .arch .card svg { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .arch .card strong { display: block; }
+  .arch .card span { color: var(--muted); overflow-wrap: anywhere; }
+  .arch .card.unproven { border: 2px dashed var(--open); }
+  .arch .arrow { position: relative; text-align: center; padding: .45rem 0; color: var(--muted); font-size: .76rem; white-space: pre-wrap; }
+  .arch .arrow::before { content: ''; position: absolute; left: 1.2rem; top: 0; bottom: 6px; border-left: 2px solid var(--muted); }
+  .arch .arrow::after { content: ''; position: absolute; left: calc(1.2rem - 4px); bottom: 0; border: 5px solid transparent; border-bottom: 0; border-top: 7px solid var(--muted); }
+  .arch .note { font-size: .76rem; color: var(--muted); }
+  .arch .gapbox { border: 2px solid var(--risk); background: var(--risk-fill); color: var(--risk); border-radius: .5rem; padding: .5rem; }
+  .arch .flow { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .5rem; }
+  .arch .hosting { border: 1.5px solid var(--line); background: var(--fill); border-radius: .7rem; padding: .6rem; margin-top: .75rem; }
+  .arch .flowtitle { font-weight: 700; margin: .9rem 0 .4rem; }
+  .arch .box { background: #fff; border: 1.5px solid var(--line); border-radius: .5rem; padding: .5rem; margin-top: .6rem; color: var(--muted); }
+  .arch .box strong { display: block; color: var(--ink); }
+  .arch .flow li { border: 1.5px solid var(--line); background: var(--fill); border-radius: .5rem; padding: .5rem; margin: 0; }
+  .arch .flow li > * { display: block; }
+  .arch .flow li { display: grid; grid-template-columns: auto 1fr; column-gap: .4rem; align-content: start; align-items: center; }
+  .arch .flow li > span { grid-column: 1 / -1; }
+  .arch .flow li > .step { display: inline-grid; }
+  .arch .flow .here { margin-top: .35rem; padding-top: .35rem; border-top: 1px solid var(--line); color: var(--muted); }
+  .arch .flow li.wrong { border: 2px solid var(--risk); background: var(--risk-fill); } .arch .flow li.wrong .here { color: var(--risk); font-weight: 600; border-color: var(--risk); }
+  .arch .flow li.unproven { border: 2px dashed var(--open); background: #fff; }
+  @container (max-width: 51.99rem) { .arch .stack { order: -1; } }
+  @container (min-width: 52rem) {
+    .arch .flow { grid-template-columns: repeat(4, 1fr); }
+    .arch .hosting .cards { grid-template-columns: repeat(4, 1fr); }
+    .arch .board { grid-template-columns: var(--cols); column-gap: 2.25rem; align-items: stretch; padding-bottom: 2.75rem; }
+  }
+</style>

@@ -1,0 +1,53 @@
+{
+  "headline": "The chain runs. The rule that protects money is only a request to the model.",
+  "subtitle": "Four steps in a fixed order. Code queues a case only if the model asks for review.",
+  "layers": [
+    {
+      "id": "read",
+      "name": "1. Read and match",
+      "arrow": "fault guess and policy ↓",
+      "cards": [
+        {
+          "icon": "search",
+          "title": "Intake",
+          "text": "Reads the record and guesses who is at fault"
+        },
+        {
+          "icon": "file",
+          "title": "Policy",
+          "text": "Finds the rule that fits that guess"
+        }
+      ]
+    },
+    {
+      "id": "decide",
+      "name": "2. Decide",
+      "arrow": "decision and review flag ↓",
+      "cards": [
+        {
+          "icon": "agent",
+          "title": "Resolution",
+          "text": "Picks refund, replace or deny. Also decides if a person is needed",
+          "state": "gap",
+          "flag": "Gap: the escalation rule lives in its prompt"
+        }
+      ]
+    },
+    {
+      "id": "after",
+      "name": "3. After the decision",
+      "cards": [
+        {
+          "icon": "hand",
+          "title": "Review queue",
+          "text": "Gets the case only if the flag is true"
+        },
+        {
+          "icon": "check",
+          "title": "Reviewer",
+          "text": "Grades the decision. Blocks nothing"
+        }
+      ]
+    }
+  ]
+}
