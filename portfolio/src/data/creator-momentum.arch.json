@@ -1,0 +1,219 @@
+{
+  "headline": "The forecast is tested code. How an assistant uses it is not tested.",
+  "subtitle": "Creator Momentum architecture. No language model runs inside it. Open risk: nothing checks what an assistant says about a forecast.",
+  "harness": {
+    "title": "What the assistant reads",
+    "note": "text a calling model sees",
+    "cards": [
+      {
+        "icon": "file",
+        "title": "Server instructions",
+        "text": "What a breakout means. Always mention the data source and warnings"
+      },
+      {
+        "icon": "file",
+        "title": "6 tool descriptions",
+        "text": "Taken from the code"
+      },
+      {
+        "icon": "data",
+        "title": "Tool results",
+        "text": "Numbers, notes and model version"
+      }
+    ],
+    "box": {
+      "title": "Asked, not enforced",
+      "text": "Code cannot make an assistant repeat a warning or a range."
+    }
+  },
+  "layers": [
+    {
+      "id": "people",
+      "name": "People",
+      "arrow": "question ↓   answer ↑",
+      "cards": [
+        {
+          "icon": "user",
+          "title": "Analyst or product manager",
+          "text": "Asks about a video or a channel",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "name": "Calling assistant: not part of this project",
+      "arrow": "MCP tool call ↓   JSON and card ↑",
+      "cards": [
+        {
+          "icon": "agent",
+          "title": "Claude or another MCP client",
+          "text": "Picks a tool and words the answer",
+          "step": 2,
+          "state": "unproven",
+          "flag": "Never evaluated"
+        }
+      ]
+    },
+    {
+      "id": "server",
+      "name": "One service: FastAPI and MCP",
+      "arrow": "features ↓   forecast ↑",
+      "cards": [
+        {
+          "icon": "bolt",
+          "title": "6 tools",
+          "text": "Video, rising list, channel, raw numbers, history, model info",
+          "step": 3
+        },
+        {
+          "icon": "chat",
+          "title": "Forecast card",
+          "text": "One MCP App view for four of the tools",
+          "step": 6
+        },
+        {
+          "icon": "search",
+          "title": "Web API",
+          "text": "The same functions, without an assistant"
+        }
+      ]
+    },
+    {
+      "id": "model",
+      "name": "Forecast model",
+      "arrow": "saves and reads ↓",
+      "cards": [
+        {
+          "icon": "model",
+          "title": "Gradient boosting",
+          "text": "Three models: low, middle, high",
+          "step": 4
+        },
+        {
+          "icon": "check",
+          "title": "Breakout score",
+          "text": "Forecast against the channel's usual",
+          "step": 5
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "name": "Data and records",
+      "cards": [
+        {
+          "icon": "search",
+          "title": "YouTube Data API",
+          "text": "Public numbers, titles and channel names",
+          "state": "gap",
+          "flag": "Titles are written by strangers"
+        },
+        {
+          "icon": "data",
+          "title": "Snapshots",
+          "text": "Rolling 30 days, used for training"
+        },
+        {
+          "icon": "file",
+          "title": "Prediction history",
+          "text": "Forecasts and day-7 outcomes",
+          "step": 7
+        }
+      ]
+    }
+  ],
+  "loop": {
+    "title": "Release loop",
+    "note": "changes the model, not the text",
+    "cards": [
+      {
+        "icon": "loop",
+        "title": "Daily retrain",
+        "text": "On the latest 30 days"
+      },
+      {
+        "icon": "check",
+        "title": "Gate",
+        "text": "Beat the lookup and the live model, stay calibrated, clean data",
+        "state": "gap",
+        "flag": "Does not check breakout calls"
+      },
+      {
+        "icon": "search",
+        "title": "Weekly monitor",
+        "text": "Live error and input drift"
+      }
+    ],
+    "box": {
+      "title": "If the gate fails",
+      "text": "The live model stays. A person can force a release."
+    }
+  },
+  "band": {
+    "title": "Hosting and limits, free tiers",
+    "cards": [
+      {
+        "icon": "bolt",
+        "title": "Render",
+        "text": "Hosts the service. Sleeps when idle"
+      },
+      {
+        "icon": "loop",
+        "title": "GitHub Actions",
+        "text": "Collects, retrains, monitors"
+      },
+      {
+        "icon": "data",
+        "title": "Supabase",
+        "text": "Keeps the history"
+      },
+      {
+        "icon": "hand",
+        "title": "Access",
+        "text": "Token for YouTube calls. 10,000 units a day"
+      }
+    ]
+  },
+  "flow": {
+    "case": "A saved call from 7 December 2026, replayed in the demo",
+    "steps": [
+      {
+        "title": "Someone asks",
+        "does": "A question about one video.",
+        "here": "A chess game stream."
+      },
+      {
+        "title": "A tool is chosen",
+        "does": "The assistant calls one tool.",
+        "here": "predict_video. The demo used a stand-in host, so no model chose it.",
+        "unproven": true
+      },
+      {
+        "title": "Server reads YouTube",
+        "does": "Current views and channel numbers.",
+        "here": "2.86 million views after 16.7 hours."
+      },
+      {
+        "title": "Model forecasts",
+        "does": "Day-7 views with an 80% range.",
+        "here": "3.06 million. Range 2.86 to 4.99 million."
+      },
+      {
+        "title": "Score it",
+        "does": "Compare with the channel's usual.",
+        "here": "23.9 times usual: a breakout."
+      },
+      {
+        "title": "Show it",
+        "does": "A card, or the same data as text.",
+        "here": "Forecast card."
+      },
+      {
+        "title": "Check later",
+        "does": "After day 7, attach the real views.",
+        "here": "The saved output has no outcome."
+      }
+    ]
+  }
+}

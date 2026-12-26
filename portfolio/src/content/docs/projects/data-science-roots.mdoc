@@ -1,0 +1,76 @@
+---
+title: My early machine learning work, with the scores I can still show
+description: Vision, text, tabular, audio and recommender projects from 2017 to 2019, with what each one proved and where it fell short.
+---
+
+**The product:** a selection of the machine learning I built from 2017 to 2019, grouped by the kind of data.
+
+**Rule for this page:** a score appears only where a saved run printed it, or follows from its saved output, and say what that score does not prove.
+
+**Where it stands:** these are notebooks and scripts, not running products. The strongest reads handwritten Devanagari characters with 98.01% accuracy on images held out from training.
+
+## How the work grew
+
+Dates are when the files reached GitHub.
+
+| When | What I worked on | Tools |
+|---|---|---|
+| August to September 2017 | Sales, loans, shopping baskets, review text | R |
+| December 2017 to January 2018 | Neural networks for images, Spotify data | Python, TensorFlow, Keras |
+| February 2018 | Comparing models on a medical screening task | scikit-learn |
+| May 2019 | A recommender built from game reviews | scikit-learn |
+
+## Vision: reading images
+
+| Project | What I did | Saved result and limit |
+|---|---|---|
+| [Devanagari characters](https://github.com/PrathamNawal/Devanagari-Character-Recognition) | Trained a small image network on 64,400 pictures of 46 characters and digits. | 98.01% right on 27,600 other images. The split was random, not by writer. |
+| [Handwritten digits](https://github.com/PrathamNawal/Digit_Recognizer) | Shrank each image to 50 numbers, then trained a network on Kaggle practice data. | 97.2% right on 21,999 images. A standard learning problem. |
+| [Age group from a face](https://github.com/PrathamNawal/Transfer-Learning-Age-Detection) | Tried hand-made image features, a small network and a large pretrained one. | Log loss of 1.10. Equal odds on three groups would score about the same. |
+
+The age project did not work. The large network ran for one pass over the data. The small network's first four test guesses were all "middle aged". Parts of this code appear to come from tutorial code.
+
+## Text: reading words
+
+| Project | What I did | Where it got to |
+|---|---|---|
+| [Product review sentiment](https://github.com/PrathamNawal/Text-Mining-Case-Studies) | Cleaned review text in R and labelled it with a ready-made sentiment package. | No accuracy check. |
+
+## Tabular: rows and columns
+
+| Project | What I did | Where it got to |
+|---|---|---|
+| [Diabetic eye disease screening](https://github.com/PrathamNawal/Diabetic-Retinopathy-Detection) | Compared models on measurements already taken from 1,151 eye images. | A small neural network: 76.3% right, on 346 held-out rows. It caught 71% of disease cases. |
+| [Instacart reorders](https://github.com/PrathamNawal/Instacart-Market-Based-Analysis) | Built reorder rates per shopper and product, then a decision tree. | A submission file and a report. |
+| Sales, loan and purchase practice: [Big Mart](https://github.com/PrathamNawal/Big-Mart-Sales), [Loan](https://github.com/PrathamNawal/Loan-Prediction), [Black Friday](https://github.com/PrathamNawal/Black-Friday) | Cleaned data, filled gaps and tried several models in R. | Early practice. No saved run prints a score. |
+
+For the eye screen, I picked the winner by how it did on the same 346 rows I report. So 76.3% is likely a little kind. It is not a medical tool.
+
+## Signals: measurements from audio
+
+[Spotify's top 200](https://github.com/PrathamNawal/All-About-the-Music): I pulled audio measures for 200 popular songs, such as tempo and energy, and plotted how they relate.
+
+I also squeezed the measures into two summary numbers that kept 99% of the variation. That sounds strong, but it is a mistake. I did not put the columns on one scale first. Song length in seconds and tempo have far bigger numbers than the rest, so the two summaries are mostly length and tempo.
+
+## Recommenders: what is similar
+
+[Video games from review titles](https://github.com/PrathamNawal/Video-Game-Recommender): from 231,780 reviews, I kept 317 games with at least 100 reviews each and counted words in their review titles. For each of 32 games set aside, the code lists the closest matches.
+
+The same method guessed a game's average rating, cut to whole stars, correctly 84% of the time. Always guessing four stars would score 63%. The test had only 32 games, and I chose the setting on those games. Nothing checks whether players would like the suggestions.
+
+## What I would do differently
+
+Hold back a final test set, start with a simple baseline, scale the columns, and save every score in the output.
+
+## Experiments I would run next
+
+None of these has been run.
+
+| Question | One change | How to decide |
+|---|---|---|
+| Does the character reader work on new writers? | Split by writer, if the data records it. | Compare with 98.01%. |
+| Can the age model beat equal odds? | Train for more passes. | Log loss below 1.10 on held-out images. |
+
+## What is not here
+
+Coursera assignments, and work that rests mainly on other people's code.

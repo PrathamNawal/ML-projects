@@ -1,0 +1,87 @@
+---
+title: My example text ended up inside a published case study
+description: PortfolioX turns a designer's screens and notes into a portfolio. Template sample text leaked onto published pages, and the AI writing button still has a bug.
+---
+
+**The product:** a portfolio builder for designers. They drop in screens and boards, and it shapes them into case studies.
+
+**My call:** visuals lead, and AI only writes around what the designer says.
+
+**Where it stands:** the builder and the published pages are built, and offline tests of their layout rules pass. In an offline run for this page, the AI writing button returned broken text.
+
+## The failure
+
+A new case study could start filled with example content, such as a brand audit or a checkout redesign. People could replace some of it and leave the rest. The rest then got published as part of their own project. One published case study showed a whole research chapter from an example, including a "64%" finding. Others showed example captions and metric labels.
+
+The fix drops leftover example content when the page is built for a visitor. It matches text even after small edits, and changes nothing in the saved draft. A test checks both sides: example text must go, and the designer's own writing must stay.
+
+## The problem
+
+A blank case study is hard to start. A filled-in one can put words and numbers in a person's mouth.
+
+## What I built
+
+- **A builder.** Pick a discipline, then add case studies, work experience, testimonials and tools.
+- **Section templates.** Each discipline starts with its own flow. Motion and illustration skip the research step.
+- **Visual blocks.** Images, galleries, before and after sliders, Figma and video.
+- **An AI writer.** It drafts one section at a time from the designer's notes.
+- **Published pages** in two layouts, with view counts.
+
+**Who did what:** the latest 50 commits, all under my name, each with a Claude co-author line are under my name, and each carries a Claude co-author line.
+
+{% architecture name="portfoliox" /%}
+
+## Decisions
+
+| Decision | Why | What it costs |
+|---|---|---|
+| The AI drafts from the designer's notes | The prompt bans invented numbers | No notes, no draft |
+| Ban made-up numbers and tool names in the prompt | The writer should not add proof | Nothing checks the reply against the notes |
+| One short call per section, on Claude Haiku | The prompt caps the length of each section | No section sees another |
+| Clean example text at page build, not in the database | Fixes old pages with no data change | Heavily rewritten example text can slip through |
+
+## How far it got
+
+| Claim | Evidence | Verdict |
+|---|---|---|
+| Leftover example text is caught | Its test passed on 26 December 2026 | Shown on the test lines |
+| Layout and content rules behave | 9 offline test scripts and the type check passed | Shown, for those rules |
+| The AI writer returns clean text | An offline run returned stream markers | **Not true** |
+| The writer never invents | No test or saved output | **Not shown** |
+
+## What did not work
+
+**The AI writer's reply is not unpacked.** The server sends text in small labelled packets. The editor adds the raw packets to the section. For this page, the server route was run with a stand-in model and the editor's reading steps:
+
+```text
+data: People lost track of
+
+data: money before payday, so I
+
+data: designed a simple spending view.
+
+data: [DONE]
+```
+
+The words are there, wrapped in plumbing. The live app was not checked.
+
+**The same request cost a second credit.** Free accounts have a small pool of credits. The credit is taken before the saved answer is looked up, so a repeat is charged again. My own README said it would not be.
+
+**The tests stop early.** They cover layout and content rules. None calls the AI route or the editor code that reads its reply. Both AI bugs sit there.
+
+## What is next
+
+1. Unpack the packets in the editor, and add a test that runs the whole route.
+2. Look up the saved answer before taking a credit.
+3. Bring the database schema file in line with the code. It does not allow most section types in the saved-answer table.
+4. Check each draft for numbers that are not in the notes.
+
+## Experiments I would run next
+
+None of these has been run. First, run fixed notes through the writer many times and count claims that are not in them. Second, compare a blank start with an example start, on finished case studies and leftover text.
+
+## Check it yourself
+
+- `lib/sample-content.ts` and `scripts/test-sample-content.ts`: the cleanup and its test.
+- `lib/ai/generate.ts`: the prompts and the model call.
+- `app/api/ai/generate/route.ts`: credits, saved answers and packets.

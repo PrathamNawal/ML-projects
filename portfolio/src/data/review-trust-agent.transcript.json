@@ -1,0 +1,28 @@
+{
+  "takeaway": "A filtered review was judged genuine, with enough confidence that no person would have looked.",
+  "source": "Saved output, not an automated agent run: review 308130 in data/manual_batch_judgments.csv, judged by Claude by hand. The routing line applies the repository's rule to that saved answer. Review shortened.",
+  "steps": [
+    {
+      "who": "Review",
+      "text": "One star: “…the night i ordered the salmon and immediately got sick after. I 100% received food poisoning…”"
+    },
+    {
+      "who": "Saved reasoning",
+      "text": "“Singleton reviewer, but a short, plausible complaint with no business burst or templated language to corroborate suspicion.”"
+    },
+    {
+      "who": "Saved answer",
+      "text": "Genuine, with 0.75 confidence.",
+      "wrong": true
+    },
+    {
+      "who": "Routing rule",
+      "text": "Genuine at 0.75 or higher is closed. No person is asked.",
+      "wrong": true
+    },
+    {
+      "who": "Yelp's label",
+      "text": "Filtered."
+    }
+  ]
+}

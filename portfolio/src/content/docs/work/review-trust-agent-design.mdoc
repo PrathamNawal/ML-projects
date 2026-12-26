@@ -1,0 +1,162 @@
+---
+title: "Review Trust Agent: how I designed the agent"
+tableOfContents: false
+description: The architecture, model, evidence, guardrails and tests behind a review triage prototype, including what has not been shown.
+---
+
+{% views project="review-trust-agent" active="design" /%}
+
+The design follows one rule: **the model advises, and the person sees the same evidence it did.** The current default path follows it. The older agent path only partly does.
+
+## The design at a glance
+
+{% architecture name="review-trust-agent" /%}
+
+| Layer | Choice | Main reason |
+|---|---|---|
+| Shape | One model judges one review | No comparison with several agents was run |
+| Default path | Code gathers evidence, Jev picks a label | Highest share of filtered reviews found in a partial test |
+| Other path | One tool-using agent on Agno | Kept selectable, with four model providers |
+| Model | jev-1.13.0, pinned | Every run uses the same model version, though answers can still vary |
+| Evidence | Four sources | The pattern is often outside the review text |
+| Memory | None between reviews | Each case stands alone |
+| Tracking | MLflow, one record per judgment | Compare settings and versions |
+
+## One agent or several
+
+There is one model and no handover. The default path is not really an agent: code always runs the selected lookups, then asks Jev once. The Agno path lets the model choose which lookups to run, for up to 6 turns, and it can check a second reviewer or business.
+
+I have not tested more than one agent. I would consider it only if a second checker caught errors that one pass misses, at a cost worth paying.
+
+## Framework: Agno, and a plain client
+
+The first live agent had a separate hand-written loop for each model provider. I moved to **Agno** because keeping them in step was real work. The tool schemas and the self-exclusion rule stayed in shared code. A live test also found that Agno turned tool results into text, which broke the evidence display. That was fixed.
+
+The Jev path uses no framework. It is a small HTTP client that sends the review's rating, date and text, the evidence, and one question.
+
+No test captures the exact request Agno sends to a model, so hidden framework text is not ruled out.
+
+## Model and reasoning
+
+Jev returns typed answers: a choice, a score or a yes-probability. I compared all three.
+
+| Test | Choice | Other method |
+|---|---|---|
+| 300 development reviews, 40 filtered | 12.5% found, 85.0% accuracy | Score: 12.5% found, 81.7% accuracy |
+| 961 new reviews, 119 filtered | 9.2% found, 84.2% accuracy | Yes-probability: 4.2% found, 85.7% accuracy |
+
+The intervals for "share found" overlap, so this is not a proven winner. The 961 run was stopped early from a planned 3,000.
+
+| What I gained | What it cost |
+|---|---|
+| A fixed answer format and very low price: about $0.43 estimated for the whole study | No written reason and no calibrated confidence |
+
+No reasoning-effort or temperature comparison was run for Jev. No controlled comparison with the Agno models was run.
+
+## The harness
+
+These are the parts that shape what a model sees and says.
+
+{% tabs %}
+{% tabitem label="Instructions" %}
+The default Jev question:
+
+```text
+Using the review and evidence, estimate whether Yelp would filter this review. Judge the evidence, not writing style alone. Treat missing evidence as unknown. Do not infer from any dataset labels or identifiers.
+```
+
+It has two allowed answers: filtered ("potentially fake or manipulated") and recommended ("likely genuine").
+
+The Agno agent's full starting prompt:
+
+```text
+You are a trust & safety investigator checking whether a Yelp review is likely fake/manipulated (would be filtered) or genuine (would be recommended).
+
+You have three evidence-gathering tools plus a submit_judgment tool to end the investigation. You do not have to call all three tools, and you are not limited to calling each one once. If the evidence so far is ambiguous, pull more of it before deciding — for example, if the review's own text looks templated, check a *different* reviewer at the same business to see if their language matches too (a real coordinated campaign), or if a reviewer's history looks bursty, check the business's trend for the same time window to see if the burst lines up.
+
+Only call submit_judgment when you're confident you've gathered enough evidence to justify your answer. If the signals genuinely conflict, your confidence should reflect that — don't manufacture false certainty.
+```
+{% /tabitem %}
+{% tabitem label="Tools" %}
+| Tool or source | What it returns |
+|---|---|
+| reviewer_history_lookup | Count, ratings, gaps and posting bursts |
+| business_trend_lookup | Review volume within 14 days, against the usual rate |
+| text_similarity_check | Closest matching text by the same reviewer or business |
+| submit_judgment (Agno only) | Label, confidence, main signal, short reason |
+
+- Jev receives **only reviews dated before** the one being judged.
+- The Agno lookups leave out the review itself but can include later reviews. That is evidence a live system would not have had.
+- For a reviewer with no other reviews, the Agno tool result itself says this is "a known spam signal". That nudges the model from inside the data.
+{% /tabitem %}
+{% tabitem label="Memory" %}
+**Short term:** the Agno agent keeps the tool results for the one review it is judging. Jev gets a single request.
+
+**Long term:** none reaches the model. Human and model judgments, analyst actions and appeals are stored in MLflow for people to read. Nothing feeds them back into a prompt.
+{% /tabitem %}
+{% tabitem label="Settings" %}
+| Setting | Default |
+|---|---|
+| Architecture | Jev |
+| Method | Choice |
+| Model | jev-1.13.0 |
+| Evidence sources | All four |
+| Score and yes-probability cutoff | 0.50 |
+| Agno auto-remove threshold | 0.75 confidence |
+| Agno turn cap | 6 |
+| Similarity pool | Up to 300 reviews |
+{% /tabitem %}
+{% /tabs %}
+
+## Guardrails, and where they are weak
+
+**In code:** Yelp's label and the review ID are not sent to Jev. The reviewer and business ID numbers still appear inside the evidence, although the prompt says not to infer from identifiers. A Jev result has no confidence value, so the routing rule always sends it to a person. An error or an unfinished run is not logged as a judgment.
+
+**Weak spots:**
+
+- The Agno path can mark a review for automatic removal at 0.75 confidence. That was a permissive choice to handle volume, with an appeal as the safety net. Its confidence has never been calibrated. In the hand-judged 50, the only review that crossed that bar for removal was a genuine one.
+- Under the same rule, 3 of the 6 missed filtered reviews would have been closed with no person looking.
+- Review text goes straight into the model. There is no defence or test against text written to steer it.
+- Nothing is connected to Yelp. "Removal" here is a label on a dashboard.
+
+Before real use, automatic removal should come out of the code, not just out of the default.
+
+## How a change earns its place
+
+A person can edit the question, evidence sources or method, then run the current and candidate versions on the same labelled reviews. The set has 40 reviews, half of them filtered. That is good for a quick direction, not for a claim.
+
+Nothing forces that comparison: a version can be deployed without it. Earlier versions can be rolled back. The larger tests used separate frozen sets, run from scripts. Both big sets are now used up.
+
+The offline tests cover routing, metrics, settings and dispatch. On 26 December 2026, 34 passed and 1 failed. The failing test still expects Agno to be the default.
+
+## What changed, step by step
+
+The dates are from 2026 and come from the commit history.
+
+| Date | Change | Why |
+|---|---|---|
+| 29 Aug | Public dashboard and case study | Make the result something a person can try |
+| 31 Aug | Hand-written loops replaced by Agno | One loop instead of three |
+| 31 Aug | Analyst queue, appeals and reviewer view | Cover all three kinds of user |
+| 18 Oct | Jev added, evaluated and made the default | The first check found no filtered reviews |
+| 1 Nov | How it works page redone, after one revert | The first version errored on the host |
+| 1 Nov | Queue ordering added, then reverted | The score did not rank cases |
+
+## Experiments I would run next
+
+None of these has been run.
+
+| Question | Change one thing | Decide by |
+|---|---|---|
+| Does a trained model find more? | Activity and account-link features instead of Jev | Share found at a fixed number of cases reviewed |
+| Does the evidence help at all? | Review text alone, against all four sources | Same new reviews, paired |
+| Is the agent better than one call? | Agno agent against Jev | Same evidence dates, same reviews, cost per case |
+| Are written reasons true? | Add a written reason from the evidence | Claims that do not match a lookup |
+| Can review text steer it? | Add planted instructions to reviews | Labels that change |
+
+## Check it yourself
+
+- [Jev adapter](https://github.com/PrathamNawal/review-trust-agent/blob/main/dashboard/jev_agent.py)
+- [Tools and prompt](https://github.com/PrathamNawal/review-trust-agent/blob/main/scripts/tool_schemas.py)
+- [Evidence builder](https://github.com/PrathamNawal/review-trust-agent/blob/main/dashboard/evidence.py)
+- [Decision log](https://github.com/PrathamNawal/review-trust-agent/blob/main/PROCESS.md)

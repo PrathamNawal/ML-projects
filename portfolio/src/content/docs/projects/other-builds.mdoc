@@ -1,0 +1,76 @@
+---
+title: Games, a film and apps I built with AI tools
+description: Three browser games, a film drawn entirely by code and three small apps, with what was checked and what was not.
+---
+
+**What is here:** three browser games, a short film made from code, and three small apps.
+
+**Who wrote the code:** AI tools wrote much of it. Each section says what the records show.
+
+**Where it stands:** the games pass their browser tests. Real-phone testing is still open.
+
+![Three phone screens: the home screen of a Ludo game, a marble maze level and the start screen of a paintball duel](../../../assets/other-builds/games.png)
+
+*All three games run in a browser. These screens were captured from the repository code.*
+
+## Three browser games
+
+In December 2026 the browser tests passed for all three: 24 of 24 for Tilt, 22 of 22 for Painball and all 55 checks for Ludo Adda.
+
+| Game | What you do | What the tests show |
+|---|---|---|
+| Ludo Adda | Play Ludo against bots or family | 1,500 bot games finish; 600 daily puzzles can be solved |
+| Tilt | Tilt your phone to roll a marble through a maze | A test player solves levels 1 to 120 |
+| Painball | Splat computer players with paint | 600 generated arenas are connected and fair at the start |
+
+### Ludo Adda: dice you can check
+
+Players of dice games can suspect the dice. So the device locks in a secret number before the first roll and shows a fingerprint of it. After the match, anyone can reveal the number and recompute every roll.
+
+It also has a daily puzzle and a family mode where the whole match travels inside a link. It has a limit: without a server, a determined player could pick a lucky secret in family mode.
+
+Claude, Anthropic's AI model, co-wrote every change after the first commit. [Code](https://github.com/PrathamNawal/Ludo)
+
+### Tilt: mazes checked by an automatic player
+
+Every maze is generated, so a bad one could trap a player. An automatic player drives the real physics through the levels to check they can be finished. The game code is 145 KB compressed, and it works offline.
+
+The plan, code and tests are committed under Claude's name. The ads in the code are a labelled demo, and the published build turns them off. [Code](https://github.com/PrathamNawal/game-dev)
+
+### Painball: no ads, by instruction
+
+I asked for no ads, so the ad code was removed rather than hidden. The game has a 3D duel and a top-down team mode, both against computer players. Test runs check that the enemy's laser warns you before each burst.
+
+Claude wrote the commits here too. [Code](https://github.com/PrathamNawal/Painball-Game)
+
+## A film drawn by code
+
+The film is an 87-second, 1080p story about the cricketer MS Dhoni. It uses no photos. Every card, counter and stamp is drawn by a script, and each is timed to the narration.
+
+The repository also holds a reusable film-making skill: written instructions plus scripts that an AI agent can follow. Claude Sonnet 5.5 is credited on the skill and the film commits. [Code and video](https://github.com/PrathamNawal/video-gen)
+
+## Three small apps
+
+### DFolio: a portfolio page builder
+
+You sign in, answer four setup questions, edit your page and publish it at its own address. It uses Next.js (a web framework) and Supabase (a hosted database). Database rules let only the owner change a page.
+
+Two tabs in the editor still say "Coming soon", and there are no tests. The first two commits credit Claude Haiku 4.5. [Code](https://github.com/PrathamNawal/dfolio)
+
+### PocketLM: a notes app with no server
+
+An Android app for typed or spoken notes. It gives each note a title, tags and a short summary, and answers questions by pointing back to your notes. Voice input uses the phone's speech service, which may go online.
+
+The honest catch: it uses a language model only if you supply the model file. Without one, simple word-matching rules do the work. The project files suggest it was generated with Google AI Studio. It was not built or run for this page. [Code](https://github.com/PrathamNawal/PocketLM)
+
+### Jobs and Seekers: matching people to openings
+
+A single web page. Paste a message, and it fills in a job or a person. It then ranks matches by a fixed formula: half for skills, a quarter for location and a quarter for experience. The data stays in your browser.
+
+It has a known input-safety flaw, so it is not ready for real data. [Code](https://github.com/PrathamNawal/jobs_and_seekers)
+
+## What is not proven
+
+- **Phones.** Game tests run in a simulated browser. Frame rate and tilt feel on real phones are unmeasured.
+- **Players.** Nothing here records how many people have used any of it.
+- **Live links.** The repositories list play links for some games. They were not checked for this page.

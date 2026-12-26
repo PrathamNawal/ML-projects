@@ -1,5 +1,5 @@
 {
-  "headline": "No model reaches users without beating what it replaces.",
+  "headline": "A daily retrain ships only if it passes the gate.",
   "subtitle": "How a new model gets released.",
   "layers": [
     {
@@ -33,8 +33,8 @@
       "cards": [
         {
           "icon": "check",
-          "title": "Beats the simple lookup AND the live model?",
-          "text": "Both must be true"
+          "title": "5% better than the lookup, and no worse than the live model?",
+          "text": "Range, segments and data are checked too"
         }
       ]
     },

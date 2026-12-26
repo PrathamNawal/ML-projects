@@ -13,6 +13,32 @@
   ],
   "sidebar": [
     {
+      "label": "Creator Momentum",
+      "items": [
+        {
+          "slug": "work/creator-momentum",
+          "label": "Product story"
+        },
+        {
+          "slug": "work/creator-momentum-design",
+          "label": "System design"
+        }
+      ]
+    },
+    {
+      "label": "Review Trust Agent",
+      "items": [
+        {
+          "slug": "work/review-trust-agent",
+          "label": "Product story"
+        },
+        {
+          "slug": "work/review-trust-agent-design",
+          "label": "Agent design"
+        }
+      ]
+    },
+    {
       "label": "Harness² Lab",
       "items": [
         {
@@ -26,11 +52,46 @@
       ]
     },
     {
-      "label": "Creator Momentum",
+      "label": "Dispute Resolver",
       "items": [
         {
-          "slug": "work/creator-momentum",
+          "slug": "work/dispute-resolver",
           "label": "Product story"
+        },
+        {
+          "slug": "work/dispute-resolver-design",
+          "label": "Agent design"
+        }
+      ]
+    },
+    {
+      "label": "PortfolioX",
+      "items": [
+        {
+          "slug": "work/portfoliox",
+          "label": "Product story"
+        }
+      ]
+    },
+    {
+      "label": "More projects",
+      "items": [
+        {
+          "slug": "projects/agent-experiments",
+          "label": "Agent experiments"
+        },
+        {
+          "slug": "projects/other-builds",
+          "label": "Games, apps and media"
+        }
+      ]
+    },
+    {
+      "label": "Earlier work",
+      "items": [
+        {
+          "slug": "projects/data-science-roots",
+          "label": "Data science roots"
         }
       ]
     }

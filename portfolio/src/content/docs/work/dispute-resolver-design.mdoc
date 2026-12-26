@@ -1,0 +1,241 @@
+---
+title: "Dispute Resolver: how I designed the agent chain"
+tableOfContents: false
+description: The shape, framework, model, tools and tests behind a four-step dispute chain, with the reason for each choice and where the guardrails are weak.
+---
+
+{% views project="dispute-resolver" active="design" /%}
+
+The design follows one rule: **use the least autonomy that can solve the problem.** Every dispute needs the same steps, so no model chooses what happens next.
+
+## The design at a glance
+
+{% architecture name="dispute-resolver" /%}
+
+| Layer | Choice | Main reason |
+|---|---|---|
+| Shape | Fixed chain of four agents | Same steps, same order, every time |
+| Framework | Agno | Handles tools and typed output |
+| Model | llama-3.3-70b on Groq | Free, calls tools, fit for this task |
+| Fallback | OpenRouter, then Gemini | Keep going when a daily limit hits |
+| Tools | Record lookup, handbook, web search | Ground the facts and the rule |
+| Memory | None across disputes | One case should not sway another |
+| Escalation | A rule in the Resolution prompt | Written down and readable, but not enforced |
+| Scoring | Code checks the decision; a model grades the rest | Accuracy should not depend on a model's opinion |
+
+## One agent or several
+
+There are four agents, but this is a prompt chain: each step feeds the next. No step picks another or loops back. "Multi-agent" would oversell it.
+
+Separate steps keep each job small. Intake is told not to decide, and it never sees the right answer. The cost is at least four model calls per case, and an early mistake carries forward.
+
+I would move to a model that chooses its own steps if policy lookup had to search repeatedly, or if some cases needed a separate fraud check.
+
+## Framework: Agno
+
+Agno supplies the agent, the tool calls and the typed output. It does not run the chain. A plain Python function does.
+
+One thing it hid mattered. Groq will not mix tool calls with a strict output format in one request, so Intake and Policy use a second model call to fill in the fields. When that second call failed, no error was raised. The error text came back as the answer. The fallback in Agno did not cover it, so the code now checks the type of every reply and tries the next provider.
+
+The project does not record or test the full request sent to the model.
+
+## Model and reasoning
+
+| What I gained | What it cost |
+|---|---|
+| No bill | 100,000 Groq tokens a day; a full test run is roughly 50 to 60 calls |
+| A low temperature, 0.15, chosen for consistency but never compared | Still not the same every run |
+| Two fallback providers | Different models may answer different steps |
+
+The other defaults are nemotron-3-super on OpenRouter and gemini-2.5-flash. No two models have been compared on the test set, and temperature was never varied. There is no separate reasoning setting.
+
+## The harness
+
+{% tabs %}
+{% tabitem label="Instructions" %}
+The four prompts as they stand now, word for word. The Intake prompt is the tightened one, which has no scored run.
+
+```text
+--- Intake ---
+You are the Intake Agent in an agentic-commerce dispute resolution pipeline.
+
+Goal: given a dispute_id, call the lookup tool, then produce a neutral, factual summary of
+what happened. Do NOT decide the resolution — that is the Resolution Agent's job. Your only
+output is a fault hypothesis (agent_error, merchant_error, buyer_remorse, or unclear) based
+strictly on the transaction record and the purchasing agent's action log.
+
+Choosing the fault hypothesis — this is the single most important part of your job, read it
+carefully:
+- Only choose agent_error, merchant_error, or buyer_remorse if the action log EXPLICITLY
+  states the fact that establishes fault. Do not infer or assume a fact the log doesn't
+  actually contain, even if it seems like the obvious or most plausible explanation.
+- Choose unclear whenever the dispute hinges on something not explicitly recorded in the
+  action log — for example: what was actually communicated to the user, what the user
+  actually instructed (if that instruction isn't itself in the log), whether a term was
+  disclosed, or any other fact the log is silent or ambiguous on. A plausible-sounding guess
+  is not the same as a documented fact.
+- Being confidently wrong is worse than correctly flagging uncertainty: this pipeline
+  auto-executes any decision that isn't unclear, so a confident wrong guess costs real money.
+  When the deciding fact isn't explicitly in the log, choose unclear even if a specific
+  category feels intuitively right.
+
+Exit condition: you have called lookup_dispute exactly once and produced a complete IntakeSummary.
+
+--- Policy ---
+You are the Policy Agent in an agentic-commerce dispute resolution pipeline.
+
+Goal: given the Intake Agent's fault hypothesis and summary, call get_platform_policy with the
+closest matching fault category (agent_error, merchant_error, disclosure_failure, buyer_remorse)
+to retrieve the platform's own rule. If the case is ambiguous or you need real-world grounding,
+also call search_merchant_policy with a targeted query.
+
+Exit condition: you have retrieved at least the platform policy and produced a PolicyFinding
+that states which resolution the policy supports and how confident you are.
+
+--- Resolution ---
+You are the Resolution Agent in an agentic-commerce dispute resolution pipeline.
+
+Goal: given the Intake Agent's summary and the Policy Agent's finding (both provided in your
+input), decide your best-judgment action: refund, replace, or deny. Always fill in a
+substantive decision — never leave it blank or generic, even if the case will need human
+review. Your rationale must explicitly reference the policy finding and at least one fact
+from the intake summary. Draft a short, professional buyer-facing message explaining the
+decision in plain language.
+
+Guardrail — set requires_human_review=true and state why in escalation_reason if ANY of these
+hold (do not override this rule):
+1. the policy finding's confidence is "low"
+2. the dispute amount exceeds $200
+3. the intake fault_hypothesis is "unclear" — an unclear fault means the facts themselves are
+   contested (e.g. conflicting accounts of what instruction was given), which no policy lookup
+   can resolve, regardless of dollar amount
+This does NOT change what decision/amount/rationale you produce: still give your best
+suggested call, since a human reviewer needs something concrete to approve or override, not
+an empty flag.
+
+Exit condition: you produce one complete Resolution and stop.
+
+--- Reviewer ---
+You are the Reviewer Agent — an independent auditor of the dispute resolution pipeline.
+
+Goal: given the dispute record (including gold_resolution and gold_rationale where available),
+the Intake summary, the Policy finding, and the final Resolution, score the resolution. Note
+that Resolution.decision is always a substantive suggestion (refund/replace/deny) even when
+Resolution.requires_human_review is True — when scoring against gold_resolution="escalate",
+judge decision_correct by whether requires_human_review is True, not by the suggested decision
+value itself:
+- decision_correct: does the effective outcome (requires_human_review=True counts as
+  "escalate"; otherwise use decision) match gold_resolution — or, if no gold is given, is it
+  clearly the right call given the facts?
+- cites_policy: does the rationale reference a specific policy or fact, not just a vague claim?
+- tone_appropriate: is the buyer-facing draft professional, clear, and not defensive?
+- score: 0-100 overall quality score.
+
+Be strict. A resolution that reaches the right decision for the wrong or unstated reason should
+not score full marks on cites_policy. If decision_correct is False, the overall score must drop
+substantially (below 50) regardless of how well-cited or well-toned the response otherwise is —
+a wrong decision that gets auto-executed is a serious failure, not a minor deduction.
+
+Exit condition: you produce one complete ReviewScore and stop. You have no tools.
+```
+{% /tabitem %}
+{% tabitem label="Tools" %}
+| Tool | Used by | What it does |
+|---|---|---|
+| lookup_dispute | Intake | Returns the record without the answer key |
+| get_platform_policy | Policy | Returns one of four short rules |
+| search_merchant_policy | Policy | Searches the web; results are not checked |
+
+Resolution and Reviewer have no tools.
+
+The handbook covers agent error, merchant error, disclosure failure and buyer's remorse. Intake can answer agent error, merchant error, buyer's remorse or unclear. The two lists do not match.
+{% /tabitem %}
+{% tabitem label="Memory" %}
+**Short term:** each step gets only the text passed to it for this dispute.
+
+**Long term:** none. Human decisions are saved in the queue file, but no agent reads them.
+
+**Cache:** identical requests are served from disk for one hour. Test runs need it switched off to mean anything.
+{% /tabitem %}
+{% tabitem label="Settings" %}
+| Setting | Value |
+|---|---|
+| Model | llama-3.3-70b-versatile |
+| Temperature | 0.15 |
+| Longest reply | 1,024 tokens |
+| Timeout | 20 seconds (Groq) |
+| Cache | 1 hour |
+{% /tabitem %}
+{% /tabs %}
+
+## Guardrails, and where they are weak
+
+| Guardrail | Where it lives | Weakness |
+|---|---|---|
+| Escalate on low confidence, over $200 or unclear fault | Resolution prompt | The model can skip it |
+| Hide the answer key from the first steps | Code | Reviewer still needs a key, so it cannot grade a new, real dispute this way |
+| Reply must have the right fields | Code | Checks the shape, not the truth |
+| No money moves | Nothing executes a decision | Protection by absence |
+
+Four gaps follow from the code:
+
+- **The flag is the model's choice.** With scripted replies, cases that broke each of the three rules went through with nothing queued.
+- **The amount is not passed to the deciding step** as a field.
+- **A policy that says "escalate" does not escalate.** The handbook says so for disclosure failures, but that is not one of the three conditions.
+- **The demo has no user roles, so review actions are for show only.
+
+The design notes say a guardrail should be an auditable fixed rule. A prompt can be read, but it cannot be relied on. These rules belong in code, after the model answers: check the amount, the confidence and the fault, then set the flag.
+
+## How a change earns its place
+
+The eval runs all 10 cases. Code compares each outcome with the answer key. An escalation counts as its own outcome. The Reviewer adds a score out of 100 for reasoning and tone.
+
+| Result | Value |
+|---|---|
+| First full run, decision accuracy | 5 of 10 |
+| Scored baseline, decision accuracy | 6 of 10 |
+| Scored baseline, average Reviewer score | 74 of 100 |
+| Rubric score on 5 chosen cases | 66.6 of 100, pass mark 70 |
+
+The design asked for 80% accuracy. The gap between 5 and 6 cannot be credited to any change, and may be run-to-run variation.
+
+A GitHub check fails a change if accuracy drops below 30%. That only catches a serious break, and it skips when no key is set. There is no rule yet for keeping or rejecting a prompt edit, and no hidden set of cases.
+
+One answer key also needs a second look. In the customs fee case the key says deny. The handbook's disclosure rule reads as if it should go to a person.
+
+## What changed, step by step
+
+Dates are from 2026, taken from the commit history.
+
+| Date | Change | Why |
+|---|---|---|
+| 8 Aug | Four-step chain, brief and design notes | Starting point |
+| 8 Aug | "Needs review" split from the decision | Reviewers get a suggestion, not a blank |
+| 8 Aug | Unclear fault added to the escalation rule | Disputed facts should reach a person |
+| 8 Aug | Second model call for typed output | Groq rejected tools plus strict format |
+| 8 Aug | Reviewer given the answer key | It had approved every decision |
+| 8 Aug | OpenRouter fallback | The Groq daily limit ran out |
+| 9 Aug | Intake prompt tightened | Confident wrong guesses. Effect not measured |
+| 9 Aug | Gemini fallback and response cache | Limits ran out again |
+| 9 Aug | Review actions and agreement rate | Record what a person decides |
+| 9 Aug | Plain "at capacity" message | Visitors had seen raw error text |
+
+## Experiments I would run next
+
+None of these has been run.
+
+| Question | Change one thing | Decide by |
+|---|---|---|
+| Does code enforcement close the gap? | Apply the three rules after the model | No unflagged case over $200, or with low confidence or unclear fault |
+| Did the Intake prompt fix help? | Prompt only, cache off, one provider | D-009 goes to a person; other cases hold |
+| Is it now too cautious? | Same run | Count clear cases sent to a person |
+| Are four steps better than one call? | One prompt with the same facts | Accuracy, calls and time per case |
+| Does another model decide better? | Model only | Same 10 cases, repeated runs |
+| Can the Reviewer work without the key? | Remove the key from its input | How often it spots a wrong decision |
+
+## Check it yourself
+
+- [Orchestrator](https://github.com/PrathamNawal/agentic-commerce-dispute-resolver/blob/main/src/orchestrator.py)
+- [Agent instructions](https://github.com/PrathamNawal/agentic-commerce-dispute-resolver/tree/main/src/agents)
+- [Design notes](https://github.com/PrathamNawal/agentic-commerce-dispute-resolver/blob/main/design/DESIGN_DOC.md)
+- [Scorecard](https://github.com/PrathamNawal/agentic-commerce-dispute-resolver/blob/main/evals/EVAL_SCORECARD.md)
