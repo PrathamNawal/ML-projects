@@ -1,0 +1,9 @@
+{
+  "name": "Your Name",
+  "positioning": "One sentence: who you are and what you do well.",
+  "url": "https://your-user.github.io",
+  "github": "https://github.com/your-user",
+  "sidebar": [
+    { "label": "Example project", "items": [{ "slug": "work/example", "label": "Product story" }, { "slug": "work/example-design", "label": "Agent design" }] }
+  ]
+}
