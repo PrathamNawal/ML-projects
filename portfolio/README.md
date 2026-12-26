@@ -20,8 +20,10 @@ Not deployed: there is no publishing workflow yet.
 ## Architecture diagram rules
 
 1. Title, one line saying what the system is, and a legend.
-2. One band per layer, one colour per band, and an icon, name and detail in every box.
+2. One band per layer, with an icon, name and detail in every box.
 3. Arrows say what moves along them.
 4. Step numbers sit on the boxes and match a flow strip that traces one real request.
 5. Mark what is unproven, what is a known gap and where a person takes over.
 6. Say each thing once. Draw in HTML, not as a picture, so it reads on a phone and can be searched.
+
+Colour is a signal, not decoration. Neutral means working, amber dashed means not yet proven, red means risk or failure. The headline states the conclusion, as for an executive review.

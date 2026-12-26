@@ -36,6 +36,6 @@ const { caption, code } = diagrams[name as keyof typeof diagrams];
 <script>
   import mermaid from 'mermaid';
   const dark = document.documentElement.dataset.theme === 'dark';
-  mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default' });
+  mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'neutral' });
   mermaid.run({ querySelector: 'pre.mermaid' });
 </script>
