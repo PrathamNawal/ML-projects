@@ -1,5 +1,6 @@
 {
-  "name": "Your Name",
+  "title": "Site title: your name, or the project",
+  "author": "Your Name",
   "positioning": "One sentence: who you are and what you do well.",
   "url": "https://your-user.github.io",
   "github": "https://github.com/your-user",

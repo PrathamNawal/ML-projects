@@ -8,7 +8,8 @@ const load = (file: string) => data[`../data/${file}.json`];
 const architecture = (_: string, name: string) => {
   const d = load(`${name}.arch`);
   const layers = [d.harness, ...d.layers, d.loop, d.band].filter(Boolean)
-    .map((l: any) => `- ${l.name ?? l.title}: ` + l.cards.map((c: any) => `${c.title} (${c.text}${c.flag ? `. ${c.flag}` : ''})`).join('; '));
+    .map((l: any) => `- ${l.name ?? l.title}: ` + l.cards.map((c: any) => `${c.title} (${c.text}${c.flag ? `. ${c.flag}` : ''})`).join('; ')
+      + (l.box ? `. ${l.box.title}: ${l.box.text}` : ''));
   const flow = d.flow?.steps.map((f: any, i: number) => `${i + 1}. ${f.title}: ${f.does} This case: ${f.here}`) ?? [];
   return [d.headline, d.subtitle, '', ...layers, '', d.flow?.case ?? '', ...flow].join('\n');
 };

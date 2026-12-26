@@ -26,6 +26,6 @@ No colour per layer, no coloured icons. Position and headings already show layer
 - Draw in HTML from data, not as a picture: it reads on a phone, can be searched and exports to Markdown.
 
 ## Using the component
-Put a JSON file in `src/data/<name>.arch.json` (copy `example.arch.json`) and write `{% architecture name="<name>" /%}`. `harness`, `loop` and `band` are optional. The layer with id `agent` receives the harness arrow; the layer with id `data` feeds the loop.
+Put a JSON file in `src/data/<name>.arch.json` (copy `example.arch.json`) and write `{% architecture name="<name>" /%}`. `harness`, `loop` and `band` are optional, and a side panel may carry one `box` note. For a small diagram on a product story page, use a second file with only `layers` (ids other than `agent` and `data`). The layer with id `agent` receives the harness arrow; the layer with id `data` feeds the loop.
 
 Always look at a screenshot before calling it done, at laptop and phone widths.

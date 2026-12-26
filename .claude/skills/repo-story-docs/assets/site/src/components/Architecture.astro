@@ -25,6 +25,7 @@ const cols = [d.harness && '12.5rem', '1fr', d.loop && '12.5rem'].filter(Boolean
       <section class="side" data-node="harness">
         <h3>{d.harness.title} <span>{d.harness.note}</span></h3>
         {d.harness.cards.map((c: any) => <Card {...c} />)}
+        {d.harness.box && <div class="box"><strong>{d.harness.box.title}</strong> {d.harness.box.text}</div>}
       </section>
     )}
     <div class="stack">
@@ -42,6 +43,7 @@ const cols = [d.harness && '12.5rem', '1fr', d.loop && '12.5rem'].filter(Boolean
       <section class="side" data-node="loop">
         <h3>{d.loop.title} <span>{d.loop.note}</span></h3>
         {d.loop.cards.map((c: any, i: number) => <Card {...c} node={i === 0 ? 'loop-first' : undefined} />)}
+        {d.loop.box && <div class="box"><strong>{d.loop.box.title}</strong> {d.loop.box.text}</div>}
       </section>
     )}
   </div>

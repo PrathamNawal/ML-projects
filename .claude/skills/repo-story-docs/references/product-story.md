@@ -11,4 +11,6 @@ Reads like a product manager wrote it. Start from `assets/site/src/content/docs/
 7. **How far it got:** a table of claims marked shown or not shown.
 8. **What did not work**, including what the tests missed.
 9. **What is next.**
+
+Add one line on who did what, including any AI assistance, near "What I built".
 10. **Check it yourself:** links to code, results, logs.
