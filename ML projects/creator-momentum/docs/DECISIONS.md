@@ -65,7 +65,8 @@ needs no database.
 ### 10. Access control: secret path segment
 Claude custom connectors support authless remote servers; OAuth would be heavy for a personal tool. A
 random token in the MCP path (and an `X-Access-Token` header for `/v1/*`) stops strangers from burning the
-YouTube quota. `/health`, `/model` and `/predict` (no quota use) stay open.
+YouTube quota. `/health`, `/model` and `/predict` (no quota use) stay open. An open `/predict` call is not saved
+to the prediction history, because that history is read back to the assistant; send the token to record it.
 
 ### 11. Model registry: git + MLflow
 The promoted bundle is committed to `models/current/` (≈2 MB), giving versioned, reviewable deployments and

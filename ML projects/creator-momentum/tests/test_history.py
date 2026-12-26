@@ -114,3 +114,16 @@ def test_mcp_app_wiring():
     content = list(contents)[0]
     assert content.mime_type == "text/html;profile=mcp-app"
     assert "ui/initialize" in content.content and "ui/notifications/tool-result" in content.content
+
+
+def test_only_token_holders_can_write_history(api_with_store, monkeypatch):
+    client, store = api_with_store
+    monkeypatch.setattr(server, "ACCESS_TOKEN", "secret")
+    body = {"views": 1000, "age_hours": 2, "channel_subs": 1, "channel_views": 10, "channel_videos": 1,
+            "title": "from a stranger"}
+    before = len(store.rows)
+    for headers in ({}, {"X-Access-Token": "wrong"}):
+        assert client.post("/predict", json=body, headers=headers).status_code == 200
+    assert len(store.rows) == before
+    assert client.post("/predict", json=body, headers={"X-Access-Token": "secret"}).status_code == 200
+    assert len(store.rows) == before + 1
