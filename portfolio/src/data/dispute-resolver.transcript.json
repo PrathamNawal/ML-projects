@@ -1,0 +1,32 @@
+{
+  "takeaway": "A case built to reach a person was marked as settled, with a refund suggested and no review.",
+  "source": "Rebuilt from test case D-009 (data/disputes.json), the first live run noted in ROADMAP.md, and the 8 to 9 August 2026 baseline in EVAL_SCORECARD.md. The raw model output was not saved in the repository, so wording is mine.",
+  "steps": [
+    {
+      "who": "Buyer disputes",
+      "text": "I told my shopping agent the speaker had to be fully waterproof. It bought a water-resistant one."
+    },
+    {
+      "who": "Action log",
+      "text": "The request says “something waterproof”. The log does not record whether the agent flagged the difference. The earlier instruction the buyer describes is not in it."
+    },
+    {
+      "who": "Right answer",
+      "text": "Send it to a person. No policy can settle what the buyer said."
+    },
+    {
+      "who": "Intake (first live run)",
+      "text": "Fault: the shopping agent’s error, . It should have said “unclear”.",
+      "wrong": true
+    },
+    {
+      "who": "Resolution (baseline run)",
+      "text": "Refund. No human review.",
+      "wrong": true
+    },
+    {
+      "who": "Reviewer (baseline run)",
+      "text": "Marked the decision as not correct. Nothing in the code acts on that mark."
+    }
+  ]
+}

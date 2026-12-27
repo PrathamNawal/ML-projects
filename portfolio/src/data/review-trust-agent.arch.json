@@ -1,0 +1,230 @@
+{
+  "headline": "The investigation runs. It still misses most filtered reviews.",
+  "subtitle": "Review Trust Agent. Biggest open risk: a weak label could be trusted as a finding.",
+  "harness": {
+    "title": "Harness",
+    "note": "what shapes the model",
+    "cards": [
+      {
+        "icon": "file",
+        "title": "Jev question",
+        "text": "Instructions and two allowed answers"
+      },
+      {
+        "icon": "file",
+        "title": "Agno prompt",
+        "text": "How to investigate and when to submit"
+      },
+      {
+        "icon": "file",
+        "title": "Tool descriptions",
+        "text": "Read by the Agno agent only"
+      },
+      {
+        "icon": "data",
+        "title": "Config versions",
+        "text": "Method, evidence sources, cutoffs"
+      }
+    ],
+    "box": {
+      "title": "Kept from Jev",
+      "text": "Yelp's label, the review ID and later reviews. Account ID numbers still reach it inside the evidence."
+    }
+  },
+  "layers": [
+    {
+      "id": "people",
+      "name": "People",
+      "arrow": "review ↓   advice ↑",
+      "cards": [
+        {
+          "icon": "user",
+          "title": "Analyst",
+          "text": "Accepts, overrides or escalates",
+          "step": 5
+        },
+        {
+          "icon": "user",
+          "title": "Product owner",
+          "text": "Changes and compares settings"
+        },
+        {
+          "icon": "chat",
+          "title": "Reviewer",
+          "text": "Checks a result and can appeal an automatic removal"
+        }
+      ]
+    },
+    {
+      "id": "app",
+      "name": "App: Streamlit",
+      "arrow": "one review ↓   trace ↑",
+      "cards": [
+        {
+          "icon": "chat",
+          "title": "Review pages",
+          "text": "Pick a review and run it",
+          "step": 1
+        },
+        {
+          "icon": "check",
+          "title": "Routing rule",
+          "text": "No confidence means a person decides",
+          "step": 4
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "name": "Model",
+      "arrow": "lookups ↓   evidence ↑",
+      "cards": [
+        {
+          "icon": "model",
+          "title": "Jev (default)",
+          "text": "One question, one label",
+          "step": 3,
+          "state": "gap",
+          "flag": "Gap: misses most filtered reviews"
+        },
+        {
+          "icon": "agent",
+          "title": "Agno agent (other path)",
+          "text": "Chooses lookups, up to 6 turns. Never scored on a large set",
+          "state": "unproven"
+        },
+        {
+          "icon": "file",
+          "title": "The reason shown",
+          "text": "A standard sentence on the Jev path",
+          "state": "gap",
+          "flag": "Gap: not the model's reasoning"
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "name": "Evidence",
+      "arrow": "reads ↓",
+      "cards": [
+        {
+          "icon": "search",
+          "title": "Reviewer history",
+          "text": "Volume, ratings, bursts",
+          "step": 2
+        },
+        {
+          "icon": "search",
+          "title": "Business trend",
+          "text": "Review spike within 14 days"
+        },
+        {
+          "icon": "search",
+          "title": "Text reuse",
+          "text": "By reviewer and by business"
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "name": "Data and records",
+      "cards": [
+        {
+          "icon": "data",
+          "title": "Trimmed YelpZip index",
+          "text": "Built around a 5,000-review sample"
+        },
+        {
+          "icon": "file",
+          "title": "MLflow records",
+          "text": "Judgments, analyst actions, appeals"
+        }
+      ]
+    }
+  ],
+  "loop": {
+    "title": "Evaluation",
+    "note": "run by a person",
+    "cards": [
+      {
+        "icon": "check",
+        "title": "Frozen test sets",
+        "text": "3,000 and 961 reviews, run from scripts. Now used up"
+      },
+      {
+        "icon": "check",
+        "title": "Compare on 40",
+        "text": "Current against candidate. No saved result",
+        "state": "unproven"
+      },
+      {
+        "icon": "loop",
+        "title": "Deploy or roll back",
+        "text": "Comparison is optional",
+        "state": "unproven"
+      }
+    ],
+    "box": {
+      "title": "Target",
+      "text": "At least 20% of filtered reviews found and 85% accuracy. Not met."
+    }
+  },
+  "band": {
+    "title": "Hosting, keys and cost",
+    "cards": [
+      {
+        "icon": "chat",
+        "title": "Streamlit Community Cloud",
+        "text": "Free tier. Saved settings may reset"
+      },
+      {
+        "icon": "hand",
+        "title": "Bring a key",
+        "text": "Needed to run a model"
+      },
+      {
+        "icon": "bolt",
+        "title": "Study cost",
+        "text": "About $0.43 estimated, under a $5 cap"
+      },
+      {
+        "icon": "data",
+        "title": "Not connected to Yelp",
+        "text": "Nothing is removed for real"
+      }
+    ]
+  },
+  "flow": {
+    "case": "Review 308130, judged by hand before Jev was added. It shows where the older confidence rule fails",
+    "steps": [
+      {
+        "title": "Review comes in",
+        "does": "Rating, date and text.",
+        "here": "A one-star food poisoning complaint."
+      },
+      {
+        "title": "Gather evidence",
+        "does": "Look around the review.",
+        "here": "A one-off account. No business spike."
+      },
+      {
+        "title": "Judge",
+        "does": "Label the review.",
+        "here": "Claude, by hand, said genuine. Yelp had filtered it.",
+        "wrong": true
+      },
+      {
+        "title": "Route",
+        "does": "Decide who acts.",
+        "here": "0.75 confidence closes it. Jev would send it to a person.",
+        "wrong": true
+      },
+      {
+        "title": "Person decides",
+        "does": "Accept, override or escalate.",
+        "here": "Not reached under the older rule.",
+        "unproven": true
+      }
+    ]
+  }
+}

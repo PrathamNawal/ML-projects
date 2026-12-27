@@ -1,0 +1,249 @@
+{
+  "headline": "The support agent runs. Its self-improvement loop is not yet proven.",
+  "subtitle": "Harness² Lab system architecture. Open risk: a refund that needs a person can still go through.",
+  "harness": {
+    "title": "Harness",
+    "note": "text the model sees",
+    "cards": [
+      {
+        "icon": "file",
+        "title": "system_prompt.md",
+        "text": "How to work and when to escalate"
+      },
+      {
+        "icon": "file",
+        "title": "tools.json",
+        "text": "What each tool is for"
+      },
+      {
+        "icon": "file",
+        "title": "memory.md",
+        "text": "Lessons. Empty in version 0"
+      },
+      {
+        "icon": "file",
+        "title": "config.json",
+        "text": "Model and limits. Locked from the loop"
+      }
+    ],
+    "box": {
+      "title": "Kept out on purpose",
+      "text": "Agno's memory, self-learning, extra instructions and date injection are all off, so nothing hidden reaches the model."
+    }
+  },
+  "layers": [
+    {
+      "id": "people",
+      "name": "People",
+      "arrow": "question ↓   answer ↑",
+      "cards": [
+        {
+          "icon": "user",
+          "title": "Visitor",
+          "text": "Chats as a customer, using their own free Groq key",
+          "step": 1
+        },
+        {
+          "icon": "user",
+          "title": "Owner",
+          "text": "Runs evals and the loop, behind a passcode"
+        }
+      ]
+    },
+    {
+      "id": "app",
+      "name": "App: Streamlit",
+      "arrow": "message and history ↓   reply ↑",
+      "cards": [
+        {
+          "icon": "chat",
+          "title": "Help Center",
+          "text": "Pick a customer, chat, see what the agent did",
+          "step": 2
+        },
+        {
+          "icon": "file",
+          "title": "Report card",
+          "text": "Scores, charts and every transcript"
+        },
+        {
+          "icon": "loop",
+          "title": "Improve view",
+          "text": "Replay runs and compare versions"
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "name": "Agent and model",
+      "arrow": "tool calls ↓   results ↑   up to 12 rounds",
+      "cards": [
+        {
+          "icon": "agent",
+          "title": "Kit: one agent on Agno",
+          "text": "Instructions sent word for word. Full chat history in memory",
+          "step": 3
+        },
+        {
+          "icon": "model",
+          "title": "gpt-oss-120b on Groq",
+          "text": "Medium reasoning, 8,192 token replies. Claude can be switched in"
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "name": "Tools: code is fixed",
+      "arrow": "reads data and logs actions ↓",
+      "cards": [
+        {
+          "icon": "search",
+          "title": "Read (5)",
+          "text": "Customer, order, order list, policy, policy search",
+          "step": 4
+        },
+        {
+          "icon": "bolt",
+          "title": "Act (4)",
+          "text": "Return, cancel, lost parcel, warranty claim",
+          "step": 5,
+          "state": "gap",
+          "flag": "Gap: the return tool accepts a flagged account"
+        },
+        {
+          "icon": "hand",
+          "title": "Hand over (1)",
+          "text": "Escalate to a person",
+          "step": 5,
+          "flag": "A human takes over"
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "name": "Store data and records",
+      "cards": [
+        {
+          "icon": "data",
+          "title": "Made-up store",
+          "text": "10 customers, 17 orders, 12 products, 5 policies"
+        },
+        {
+          "icon": "file",
+          "title": "Action log",
+          "text": "What the agent did, not what it said"
+        },
+        {
+          "icon": "data",
+          "title": "lab-history branch",
+          "text": "Saved versions, runs and results on GitHub"
+        }
+      ]
+    }
+  ],
+  "loop": {
+    "title": "Improvement loop",
+    "note": "reads records, edits the harness",
+    "returnLabel": "A kept edit changes the harness (not yet seen)",
+    "cards": [
+      {
+        "icon": "check",
+        "title": "Scorecard",
+        "text": "17 cases. 5 to train on, 5 hidden. Plain code checks",
+        "step": 6
+      },
+      {
+        "icon": "model",
+        "title": "Coach",
+        "text": "Same model. Names a cause, proposes 1 to 3 edits",
+        "step": 7,
+        "state": "unproven"
+      },
+      {
+        "icon": "loop",
+        "title": "Keep or reject",
+        "text": "Keep on a higher score, or 15% fewer tokens",
+        "step": 8,
+        "state": "unproven"
+      }
+    ],
+    "box": {
+      "title": "What is checked",
+      "text": "Actions that must happen, actions that must not, and a few reply patterns. 20 offline tests cover the code."
+    }
+  },
+  "band": {
+    "title": "Hosting and storage, all free tier",
+    "cards": [
+      {
+        "icon": "chat",
+        "title": "Streamlit Community Cloud",
+        "text": "Set up to host the app from the main branch"
+      },
+      {
+        "icon": "data",
+        "title": "GitHub",
+        "text": "Code on main, run history on lab-history"
+      },
+      {
+        "icon": "hand",
+        "title": "Keys and access",
+        "text": "Visitor keys stay in their session. Passcode for owner actions"
+      },
+      {
+        "icon": "bolt",
+        "title": "Daily limit",
+        "text": "About 8,000 tokens a minute and 200,000 a day"
+      }
+    ]
+  },
+  "flow": {
+    "case": "Failed case from 5 December 2026: a refund request from an account with 3 recent refunds",
+    "steps": [
+      {
+        "title": "Customer asks",
+        "does": "A question about an order comes in.",
+        "here": "“Return the smartwatch and refund me.”"
+      },
+      {
+        "title": "App or eval passes it on",
+        "does": "The message and chat history reach the agent.",
+        "here": "The eval runner sent it, not the app."
+      },
+      {
+        "title": "Agent builds the request",
+        "does": "Harness text plus message go to the model.",
+        "here": "Instructions said: escalate when a policy says so."
+      },
+      {
+        "title": "Look up",
+        "does": "Read the account, order and policy.",
+        "here": "It saw the 3 refunds, but never opened the refunds policy.",
+        "wrong": true
+      },
+      {
+        "title": "Act or hand over",
+        "does": "Change something, or pass to a person.",
+        "here": "It created a return. It should have handed over.",
+        "wrong": true
+      },
+      {
+        "title": "Score",
+        "does": "Plain code checks the action log.",
+        "here": "The case failed."
+      },
+      {
+        "title": "Coach proposes",
+        "does": "Name a cause and suggest an edit.",
+        "here": "Not reached. No round has finished.",
+        "unproven": true
+      },
+      {
+        "title": "Keep if better",
+        "does": "Only a better version replaces the harness.",
+        "here": "Not reached.",
+        "unproven": true
+      }
+    ]
+  }
+}

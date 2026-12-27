@@ -1,0 +1,34 @@
+---
+const files = import.meta.glob<any>('../data/*.transcript.json', { eager: true, import: 'default' });
+const data = files[`../data/${Astro.props.name}.transcript.json`];
+if (!data) throw new Error(`Missing src/data/${Astro.props.name}.transcript.json`);
+---
+<figure class="transcript not-content">
+  <ol>
+    {data.steps.map((s: any) => (
+      <li class={s.wrong ? 'wrong' : undefined}><strong>{s.who}{s.wrong ? ' (wrong)' : ''}:</strong> {s.text}</li>
+    ))}
+  </ol>
+  <button type="button">Replay step by step</button>
+  <figcaption>{data.takeaway} {data.source}</figcaption>
+</figure>
+<style>
+  ol { list-style: none; padding: 0; }
+  li { border: 1px solid var(--sl-color-gray-5); border-left: 4px solid var(--sl-color-gray-4); border-radius: .4rem; padding: .6rem .8rem; margin-top: .5rem; }
+  li.wrong { border-left-color: var(--sl-color-red); }
+  button { margin-top: .75rem; padding: .4rem 1rem; cursor: pointer; border-radius: .4rem; border: 1px solid var(--sl-color-gray-3); background: transparent; color: var(--sl-color-text); }
+  figcaption { margin-top: .5rem; color: var(--sl-color-gray-2); font-size: var(--sl-text-sm); }
+</style>
+<script>
+  // Everything is visible by default; replay hides the steps and reveals them one click at a time.
+  document.querySelectorAll('.transcript').forEach((el) => {
+    const steps = [...el.querySelectorAll('li')];
+    const button = el.querySelector('button')!;
+    let shown = steps.length;
+    button.addEventListener('click', () => {
+      shown = shown >= steps.length ? 1 : shown + 1;
+      steps.forEach((li, i) => (li.hidden = i >= shown));
+      button.textContent = shown >= steps.length ? 'Replay step by step' : `Next step (${shown} of ${steps.length})`;
+    });
+  });
+</script>

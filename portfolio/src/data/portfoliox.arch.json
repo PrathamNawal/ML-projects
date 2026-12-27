@@ -1,0 +1,48 @@
+{
+  "headline": "One model call writes the draft, and the editor shows its reply without unpacking it.",
+  "subtitle": "How a designer's notes become a published page. Open bug: stream markers land in the text.",
+  "layers": [
+    {
+      "id": "people",
+      "name": "Designer",
+      "arrow": "screens and notes ↓",
+      "cards": [
+        { "icon": "user", "title": "Designer", "text": "Adds visuals, notes and sections" }
+      ]
+    },
+    {
+      "id": "builder",
+      "name": "Builder: Next.js",
+      "arrow": "one section's notes ↓   draft ↑",
+      "cards": [
+        { "icon": "file", "title": "Case study editor", "text": "Templates by discipline, visual blocks" }
+      ]
+    },
+    {
+      "id": "writer",
+      "name": "AI writer",
+      "arrow": "saved sections ↓",
+      "cards": [
+        { "icon": "model", "title": "One call to Claude Haiku", "text": "Through OpenRouter. No tools, no loop" },
+        { "icon": "bolt", "title": "Reply to editor", "text": "Raw stream packets are added to the text", "state": "gap", "flag": "Bug: markers in the draft" },
+        { "icon": "data", "title": "Saved answers", "text": "Schema file disagrees with the code", "state": "unproven" }
+      ]
+    },
+    {
+      "id": "store",
+      "name": "Storage: Supabase",
+      "arrow": "case study ↓",
+      "cards": [
+        { "icon": "data", "title": "Database and files", "text": "Profiles, case studies, images" }
+      ]
+    },
+    {
+      "id": "publish",
+      "name": "Published page",
+      "cards": [
+        { "icon": "search", "title": "Example cleanup", "text": "Drops leftover template text" },
+        { "icon": "chat", "title": "Portfolio", "text": "Two layouts, view counts" }
+      ]
+    }
+  ]
+}

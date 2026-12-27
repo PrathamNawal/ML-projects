@@ -1,0 +1,43 @@
+{
+  "headline": "The model only advises. A person decides.",
+  "subtitle": "The default path today. Open risk: the advice misses most filtered reviews.",
+  "layers": [
+    {
+      "id": "gather",
+      "name": "1. Gather",
+      "arrow": "review and evidence ↓",
+      "cards": [
+        {
+          "icon": "search",
+          "title": "Code looks up the pattern",
+          "text": "Reviewer, business and reused text"
+        }
+      ]
+    },
+    {
+      "id": "judge",
+      "name": "2. Judge",
+      "arrow": "label only ↓",
+      "cards": [
+        {
+          "icon": "model",
+          "title": "Jev picks filtered or recommended",
+          "text": "Found 9.2% of filtered reviews in a partial test",
+          "state": "gap"
+        }
+      ]
+    },
+    {
+      "id": "decide",
+      "name": "3. Decide",
+      "cards": [
+        {
+          "icon": "user",
+          "title": "A person decides",
+          "text": "Accept, override or escalate. No record of use by real analysts",
+          "state": "unproven"
+        }
+      ]
+    }
+  ]
+}

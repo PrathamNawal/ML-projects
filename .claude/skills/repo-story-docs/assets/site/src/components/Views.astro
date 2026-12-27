@@ -1,0 +1,19 @@
+---
+// The switch between the two ways of reading one project.
+const { project, active } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const views = [
+  { id: 'story', label: 'Product story', note: 'the decisions', href: `${base}/work/${project}/` },
+  { id: 'design', label: 'Agent design', note: 'the harness', href: `${base}/work/${project}-design/` },
+];
+---
+<nav class="views not-content" aria-label="Ways to read this project">
+  {views.map((v) => (
+    <a href={v.href} aria-current={v.id === active ? 'page' : undefined}>{v.label} <small>{v.note}</small></a>
+  ))}
+</nav>
+<style>
+  .views { display: flex; gap: .5rem; border-bottom: 1px solid var(--sl-color-gray-5); margin-bottom: 1.5rem; }
+  a { padding: .5rem .9rem; text-decoration: none; color: var(--sl-color-gray-2); border-bottom: 3px solid transparent; }
+  a[aria-current] { color: var(--sl-color-text); font-weight: 600; border-bottom-color: var(--sl-color-accent); }
+</style>

@@ -1,0 +1,17 @@
+---
+const diagram = `flowchart LR
+  YT[YouTube Data API] --> C[Collect every 4h] --> R[(30-day snapshots)]
+  R --> T[Retrain daily] --> G{Release gate}
+  G -->|passes| S[FastAPI + MCP server]
+  G -->|fails| K[Keep deployed model]
+  R --> M[Weekly monitor]
+  S --> U[Claude and REST users]
+`;
+---
+<pre class="mermaid not-content">{diagram}</pre>
+<script>
+  import mermaid from 'mermaid';
+  const dark = document.documentElement.dataset.theme === 'dark';
+  mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default' });
+  mermaid.run({ querySelector: 'pre.mermaid' });
+</script>

@@ -1,0 +1,99 @@
+{
+  "title": "Pratham Nawal",
+  "author": "Pratham Nawal",
+  "positioning": "A product manager for ML and risk platforms who builds working AI prototypes and measures them honestly.",
+  "url": "https://prathamnawal.github.io",
+  "github": "https://github.com/PrathamNawal",
+  "links": [
+    {
+      "icon": "linkedin",
+      "label": "LinkedIn",
+      "href": "https://www.linkedin.com/in/prathamnawal/"
+    }
+  ],
+  "sidebar": [
+    {
+      "label": "Creator Momentum",
+      "items": [
+        {
+          "slug": "work/creator-momentum",
+          "label": "Product story"
+        },
+        {
+          "slug": "work/creator-momentum-design",
+          "label": "System design"
+        }
+      ]
+    },
+    {
+      "label": "Review Trust Agent",
+      "items": [
+        {
+          "slug": "work/review-trust-agent",
+          "label": "Product story"
+        },
+        {
+          "slug": "work/review-trust-agent-design",
+          "label": "Agent design"
+        }
+      ]
+    },
+    {
+      "label": "Harness² Lab",
+      "items": [
+        {
+          "slug": "work/harness-lab",
+          "label": "Product story"
+        },
+        {
+          "slug": "work/harness-lab-design",
+          "label": "Agent design"
+        }
+      ]
+    },
+    {
+      "label": "Dispute Resolver",
+      "items": [
+        {
+          "slug": "work/dispute-resolver",
+          "label": "Product story"
+        },
+        {
+          "slug": "work/dispute-resolver-design",
+          "label": "Agent design"
+        }
+      ]
+    },
+    {
+      "label": "PortfolioX",
+      "items": [
+        {
+          "slug": "work/portfoliox",
+          "label": "Product story"
+        }
+      ]
+    },
+    {
+      "label": "More projects",
+      "items": [
+        {
+          "slug": "projects/agent-experiments",
+          "label": "Agent experiments"
+        },
+        {
+          "slug": "projects/other-builds",
+          "label": "Games, apps and media"
+        }
+      ]
+    },
+    {
+      "label": "Earlier work",
+      "items": [
+        {
+          "slug": "projects/data-science-roots",
+          "label": "Data science roots"
+        }
+      ]
+    }
+  ]
+}
