@@ -69,7 +69,50 @@ An offline check on 26 December 2026 replaced the models with scripted replies. 
 
 The raw result files were not saved to the repository. The run also did not record which provider answered each step, so more than one model may be behind the 6 of 10.
 
+## A bigger test, with an AI judge
+
+Ten cases are too few to say much, so on 28 December 2026 I built a set of 200 more, written and labelled by AI. 160 are kept unseen for the final score. **The result: my fix did not work on the unseen cases, so I am not adopting it.**
+
+**The judge:** a separate, stronger model (Opus) sees only the case record and decides who is at fault, whether there is a safety risk and what the remedy should be. Code, not the judge, decides when a person must look. Two independent passes label every case, and a third settles disagreements.
+
+**Checking the judge:** on 55 cases with labels I had approved, it reached the same decision on 53. Those labels began as AI drafts, so this is weaker proof than a blind human check. Between its own two passes it agreed on 190 of the 200 new cases.
+
+These runs use a small free model, not the one in the live demo, and a newer version of the code in which escalation rules are enforced. So do not compare them with the 6 of 10 above.
+
+| Before any fix, 160 unseen cases | Resolver | Simple word-count classifier |
+|---|---|---|
+| Right decision | 47.5% | 52.5% |
+| Caught cases that need a person | 98.6% | 47.2% |
+| Sent to a person without needing to be | 92.0% | 12.5% |
+| Fault identified correctly | 36.2% | 45.0% |
+
+It caught nearly every risky case only because it sent nearly everything to a person. The judge reviewed its mistakes on practice cases only, and I changed two of the four steps' instructions.
+
+| 67 practice cases | Previous | New | Change |
+|---|---|---|---|
+| Right decision | 52.2% | 73.1% | up 20.9 points |
+| Caught cases that need a person | 96.4% | 75.0% | down 21.4 points |
+| Sent to a person without needing to be | 74.4% | 23.1% | down 51.3 points |
+| Fault identified correctly | 53.7% | 71.6% | up 17.9 points |
+
+On practice cases the score went up and safety went down. A second round of changes did not win that back. Then the one test that counts, on the 160 unseen cases:
+
+| 160 unseen cases | Previous | New | Change |
+|---|---|---|---|
+| Right decision | 47.5% | 49.4% | up 1.9 points, within noise |
+| Caught cases that need a person | 98.6% | 70.8% | down 27.8 points |
+| Sent to a person without needing to be | 92.0% | 40.9% | down 51.1 points |
+| Fault identified correctly | 36.2% | 45.0% | up 8.8 points |
+
+The simple classifier gets 52.5% on the same cases, so the four-step chain has not shown it is better. 21 cases that needed a person were decided without one, against 1 before. The practice gain did not carry over, and the fix is not on the live demo.
+
+[Setup, judge instructions and results](https://github.com/PrathamNawal/agentic-commerce-dispute-resolver/tree/claude/judge-labels/evals/judge).
+
 ## What is next
+
+**Recommended next step, on me:** label [30 cases blind](https://github.com/PrathamNawal/agentic-commerce-dispute-resolver/blob/claude/judge-labels/evals/judge/human_check_sample.csv), without seeing the judge's answers. That is a cleaner check of the judge than the 53 of 55 above.
+
+For the live demo:
 
 1. Move the three escalation rules into code, using the amount from the record.
 2. Run the 10 cases again with the new Intake prompt.
